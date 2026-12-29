@@ -104,14 +104,15 @@
         ];
 
         const gameState = {
-            subject: 'number',  // NEW: 'number' | 'color' | 'shape'
-            mode: 'gacha',      // 'gacha' | 'train' | 'explore' | 'mario'
+            subject: 'number',  // NEW: 'number' | 'color' | 'shape' | 'category'
+            mode: 'gacha',      // 'gacha' | 'train' | 'explore' | 'mario' | 'treasure' | 'addition' | 'shapebridge' | 'colorsplash' | 'categorysort'
             targetKey: 1,       // Can be number (1..10), color id ('red'), or shape id ('circle')
             targetNumber: 1,    // Kept for legacy compatibility
             currentOptions: [],
             stars: 0,
             unlockedToys: [1],
             isBusy: false,
+            roundUsedHint: false,
             explorePage: '1-5',
             sfxEnabled: true,
             inLobby: true,
@@ -122,9 +123,26 @@
                 choices: 3,            // 1 | 2 | 3
                 lowDistraction: false, // false = rich 3D world, true = clean studio background
                 autoPrompt: true,      // 6-second automatic visual prompt
-                countObjects: true     // Spawn 3D reinforcement objects after correct tap
+                countObjects: true,    // Spawn 3D reinforcement objects after correct tap
+                voiceRate: 0.94        // Cantonese speech rate (0.78 | 0.94 | 1.06)
             }
         };
 
         let autoPromptTimer = null;
         let activeCountingTimeouts = [];
+        let activeRoundTimeouts = [];
+
+        function scheduleRoundTimeout(fn, ms) {
+            const id = setTimeout(() => {
+                const idx = activeRoundTimeouts.indexOf(id);
+                if (idx !== -1) activeRoundTimeouts.splice(idx, 1);
+                fn();
+            }, ms);
+            activeRoundTimeouts.push(id);
+            return id;
+        }
+
+        function clearRoundTimeouts() {
+            activeRoundTimeouts.forEach(t => clearTimeout(t));
+            activeRoundTimeouts = [];
+        }

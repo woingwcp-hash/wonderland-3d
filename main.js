@@ -18,20 +18,11 @@ const MODE_DISPLAY_META = {
     shapebridge: '🌉 形狀修橋大作戰'
 };
 
-if (typeof window.shapeBridgeGroup === 'undefined') {
-    window.shapeBridgeGroup = new THREE.Group();
-}
-if (typeof window.shapeBridgeState === 'undefined') {
-    window.shapeBridgeState = {
-        built: false, tier: 'turtle', slots: [], pedestals: [], bridgeCoins: [],
-        carryingMinion: null, jumpingAnim: null, flyingMonsters: [],
-        phase: 'repair', heroX: 0, heroZ: 3.8, targetX: null, targetZ: null,
-        autoPickMinion: null, autoPlugSlot: null, moveDirX: 0, moveDirZ: 0,
-        walkCycle: 0, facingAngle: Math.PI, isPointerDragging: false,
-        heroMesh: null, hammerMesh: null, rainbowTrackMesh: null,
-        compassRing: null, clickMarker: null, slotsContainer: null
-    };
-}
+// Reusable scratch math objects (avoid per-frame / per-pointermove GC allocations)
+const _projScratchVec = new THREE.Vector3();
+const _rayHitScratch = new THREE.Vector3();
+const _groundPlane035 = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.35);
+const _groundPlane030 = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.3);
 
 function ensureAdditionLobbyCard() {
     const treasureCard = document.getElementById('lobby-card-treasure');
@@ -77,6 +68,7 @@ function openLobby(step = 'subject') {
     playPopSound(520);
     gameState.inLobby = true;
     clearTimeout(autoPromptTimer);
+    clearRoundTimeouts();
     ensureAdditionLobbyCard();
 
     const overlay = document.getElementById('lobby-overlay');
@@ -101,6 +93,20 @@ function openLobby(step = 'subject') {
         const meta = SUBJECT_DISPLAY_META[gameState.subject] || SUBJECT_DISPLAY_META.number;
         document.getElementById('lobby-selected-subj-icon').textContent = meta.icon;
         document.getElementById('lobby-selected-subj-title').textContent = meta.title;
+
+        const isCategory = (gameState.subject === 'category');
+        document.querySelectorAll('.lobby-standard-mode-card').forEach(card => {
+            card.classList.toggle('hidden', isCategory);
+            card.classList.toggle('flex', !isCategory);
+        });
+
+        const catWrap = document.getElementById('lobby-category-presets-wrap');
+        if (catWrap) {
+            catWrap.classList.toggle('hidden', !isCategory);
+            if (isCategory && typeof window.renderCategoryLobbyModes === 'function') {
+                window.renderCategoryLobbyModes();
+            }
+        }
 
         ['lobby-card-treasure', 'lobby-card-addition'].forEach(id => {
             const card = document.getElementById(id);
@@ -157,11 +163,21 @@ function switchSubject(newSubject) {
     playPopSound(560);
     gameState.subject = newSubject;
     gameState.isBusy = false;
-    if (newSubject !== 'number' && (gameState.mode === 'treasure' || gameState.mode === 'addition')) gameState.mode = 'gacha';
-    if (newSubject !== 'shape' && gameState.mode === 'shapebridge') gameState.mode = 'gacha';
+    const needResetToGacha =
+        (newSubject !== 'number' && (gameState.mode === 'treasure' || gameState.mode === 'addition')) ||
+        (newSubject !== 'shape' && gameState.mode === 'shapebridge') ||
+        (newSubject !== 'color' && gameState.mode === 'colorsplash') ||
+        (newSubject !== 'category' && gameState.mode === 'categorysort');
+    if (needResetToGacha) {
+        updateTopStatusBadge();
+        updateRightButtonForMode();
+        if (!gameState.inLobby) switchMode('gacha');
+        else gameState.mode = 'gacha';
+        return;
+    }
     updateTopStatusBadge();
     updateRightButtonForMode();
-    startNewRound();
+    if (!gameState.inLobby) startNewRound();
 }
 
 function updateRightButtonForMode() {
@@ -184,15 +200,19 @@ function updateRightButtonForMode() {
 
 function switchMode(newMode) {
     playPopSound(520);
+    clearRoundTimeouts();
     gameState.mode = newMode;
     gameState.isBusy = false;
+    if (['gacha', 'train', 'mario', 'explore'].includes(newMode) && gameState.subject === 'category') {
+        gameState.subject = 'number';
+    }
     if (newMode === 'shapebridge') gameState.subject = 'shape';
     if (typeof ensure3DAdditionArenaBuilt === 'function') ensure3DAdditionArenaBuilt();
     if (typeof ensure3DShapeBridgeBuilt === 'function') ensure3DShapeBridgeBuilt();
 
     updateTopStatusBadge();
 
-    const isCustomStage = (newMode === 'treasure' || newMode === 'addition' || newMode === 'shapebridge');
+    const isCustomStage = (newMode === 'treasure' || newMode === 'addition' || newMode === 'shapebridge' || newMode === 'colorsplash' || newMode === 'categorysort');
     gachaMachineGroup.visible = (newMode === 'gacha');
     trainGroup.visible = (newMode === 'train');
     marioStageGroup.visible = (newMode === 'mario');
@@ -216,9 +236,10 @@ function switchMode(newMode) {
     }
 
     ensureMazeCompactHUD();
+    const needsDpad = (newMode === 'treasure' || newMode === 'addition' || newMode === 'shapebridge' || newMode === 'colorsplash');
     if (treasureDpad) {
-        treasureDpad.classList.toggle('hidden', !isCustomStage);
-        treasureDpad.classList.toggle('flex', isCustomStage);
+        treasureDpad.classList.toggle('hidden', !needsDpad);
+        treasureDpad.classList.toggle('flex', needsDpad);
     }
 
     const eqHud = document.getElementById('addition-equation-hud');
@@ -281,10 +302,12 @@ function handleRightActionBtn() {
 
 function startNewRound() {
     clearTimeout(autoPromptTimer);
+    clearRoundTimeouts();
     clearCountingObjects();
     numberBlocksGroup.clear();
     interactiveBlocks = [];
     gameState.isBusy = false;
+    gameState.roundUsedHint = false;
 
     const addFireBtn = document.getElementById('addition-fire-btn');
     if (addFireBtn) addFireBtn.classList.add('hidden');
@@ -402,9 +425,11 @@ function ensureMazeCompactHUD() {
         promptCard.dataset.movedToCorner = 'true';
         document.body.appendChild(promptCard);
         promptCard.className = 'fixed left-2.5 sm:left-4 bottom-2.5 sm:bottom-4 z-20 pointer-events-none bg-white/85 backdrop-blur-md px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-2xl border-2 border-sky-300 shadow-lg flex items-center gap-2 max-w-[270px] sm:max-w-[360px] transition-all';
-        targetBadge.className = 'w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex flex-col items-center justify-center font-black shadow-sm flex-shrink-0 border-2 border-amber-400';
+        targetBadge.className = 'min-w-[44px] sm:min-w-[54px] min-h-[44px] sm:min-h-[50px] px-1.5 py-1 rounded-xl flex flex-col items-center justify-center font-black shadow-sm flex-shrink-0 border-2 border-amber-400';
         const badgeNum = document.getElementById('target-badge-num');
-        if (badgeNum) badgeNum.className = 'text-lg sm:text-xl font-black leading-none';
+        if (badgeNum) badgeNum.className = 'text-base sm:text-xl font-black leading-none whitespace-nowrap';
+        const badgeDots = document.getElementById('target-badge-dots');
+        if (badgeDots) badgeDots.className = 'text-[9px] sm:text-[10px] font-black tracking-tighter leading-tight mt-0.5 whitespace-nowrap';
         const mainPrompt = document.getElementById('prompt-text');
         if (mainPrompt) mainPrompt.className = 'text-xs sm:text-sm font-black text-slate-800 leading-snug text-left line-clamp-2';
         const subPrompt = document.getElementById('sub-prompt-text');
@@ -707,6 +732,47 @@ function nudgeTreasureHero(dx, dz) {
     }
 }
 
+const _dpadState = { active: false, isHolding: false, timer: null, dx: 0, dz: 0 };
+
+window.dpadPress = function (dx, dz, e) {
+    if (e && typeof e.preventDefault === 'function') e.preventDefault();
+    if (_dpadState.timer) {
+        clearTimeout(_dpadState.timer);
+        _dpadState.timer = null;
+    }
+    _dpadState.active = true;
+    _dpadState.isHolding = false;
+    _dpadState.dx = dx;
+    _dpadState.dz = dz;
+    _dpadState.timer = setTimeout(() => {
+        _dpadState.timer = null;
+        if (_dpadState.active) {
+            _dpadState.isHolding = true;
+            setTreasureMoveDir(dx, dz);
+        }
+    }, 160);
+};
+
+window.dpadRelease = function (e) {
+    if (e && typeof e.preventDefault === 'function' && e.type === 'pointerup') e.preventDefault();
+    if (_dpadState.timer) {
+        clearTimeout(_dpadState.timer);
+        _dpadState.timer = null;
+    }
+    if (!_dpadState.active) return;
+    const isCancel = Boolean(e && (e.type === 'pointercancel' || e.type === 'pointerleave' || e.type === 'blur'));
+    const wasHolding = _dpadState.isHolding;
+    const dx = _dpadState.dx;
+    const dz = _dpadState.dz;
+    _dpadState.active = false;
+    _dpadState.isHolding = false;
+    if (wasHolding) {
+        setTreasureMoveDir(0, 0);
+    } else if (!isCancel) {
+        nudgeTreasureHero(dx, dz);
+    }
+};
+
 // ==================== Mode 7: 【🌉 馬利奧形狀修橋大作戰 (蘑菇台 + 黃金大魔槌 + 過橋狂食金幣)】 ====================
 const SHAPE_BRIDGE_TIERS = [
     { id: 'turtle',   label: '🐢 1.烏龜浮橋 (基礎配對)' },
@@ -906,6 +972,7 @@ function handleShapeBridgeMinionCaught(minion) {
     const matchingSlot = shapeBridgeState.slots.find(s => !s.filled && s.requiredShapeId === shId);
 
     if (!matchingSlot) {
+        if (typeof window.recordCognitiveAttempt === 'function') window.recordCognitiveAttempt('shape', shId, false, !gameState.roundUsedHint);
         playGentleNudge();
         minion.state = 'wrong';
         minion.wrongTimer = 0.6;
@@ -914,6 +981,7 @@ function handleShapeBridgeMinionCaught(minion) {
         return;
     }
 
+    if (typeof window.recordCognitiveAttempt === 'function') window.recordCognitiveAttempt('shape', shId, true, !gameState.roundUsedHint);
     playCoinSound();
     minion.isArenaMinion = false;
     minion.state = 'idle';
@@ -944,6 +1012,7 @@ function triggerPlugMinionIntoBridgeSlot(slot) {
 
     const carriedMeta = getCognitiveItemMeta(carried.itemKey, 'shape');
     if (carried.itemKey !== slot.requiredShapeId) {
+        if (typeof window.recordCognitiveAttempt === 'function') window.recordCognitiveAttempt('shape', slot.requiredShapeId, false, !gameState.roundUsedHint);
         playGentleNudge();
         slot.group.position.y = 0.55;
         setTimeout(() => { slot.group.position.y = 0.36; }, 220);
@@ -952,6 +1021,7 @@ function triggerPlugMinionIntoBridgeSlot(slot) {
         return;
     }
 
+    if (typeof window.recordCognitiveAttempt === 'function') window.recordCognitiveAttempt('shape', slot.requiredShapeId, true, !gameState.roundUsedHint);
     ensureShapeSlamButton().classList.add('hidden');
     playMarioJumpSound();
     shapeBridgeState.phase = 'jumping';
@@ -978,18 +1048,7 @@ function triggerPlugMinionIntoBridgeSlot(slot) {
  * [FILE: main.js - PART 2 OF 2 (下半部)]
  * 包含：加減法競技場(Mode 6)、一篤即飛與拖曳操控、黃金大魔槌打樁動畫、三線過橋狂食金幣與 60FPS 主迴圈
  ********************************************************************/
-if (typeof window.additionArenaGroup === 'undefined') {
-    window.additionArenaGroup = new THREE.Group();
-}
-if (typeof window.additionState === 'undefined') {
-    window.additionState = {
-        built: false, opMode: 'add', currentOp: 'add', opChar: '+', tier: 'sum5',
-        numA: 2, numB: 3, targetSum: 5, caughtA: null, caughtB: null, caughtSum: null,
-        phase: 'catch', fuseTimer: 0, fireProgress: 0, ufoHitTimer: 0,
-        heroX: 0, heroZ: 3.8, targetX: null, targetZ: null, moveDirX: 0, moveDirZ: 0,
-        walkCycle: 0, facingAngle: Math.PI, heroMesh: null, compassRing: null, clickMarker: null
-    };
-}
+// additionArenaGroup & additionState are declared globally in scene3d.js
 
 const ADDITION_OPS = [
     { id: 'add', label: '➕ 加法' },
@@ -1288,11 +1347,23 @@ function setupAdditionRound() {
     } else if (tier === 'free2') {
         if (!isSub) {
             const p1 = Math.max(1, Math.floor(sum / 2)), p2 = sum - p1;
-            roamList = [p1, p2, 1, sum - 1, Math.max(1, (sum + 2) % 9)].sort(() => Math.random() - 0.5);
+            const list = [p1, p2];
+            const pool = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].filter(n => n !== p1 && n !== p2 && n < Math.max(sum + 3, 6)).sort(() => Math.random() - 0.5);
+            for (const cand of pool) {
+                if (list.length >= 5) break;
+                if (!list.includes(cand)) list.push(cand);
+            }
+            roamList = list.sort(() => Math.random() - 0.5);
             setPromptUI(`🔥 自由加法【 ? + ? = ${sum} 】：請捉 2 隻加埋等於 ${sum} 嘅小兵！`, ``);
         } else {
-            const p1 = sum + 2, p3 = Math.min(10, sum + 4);
-            roamList = [p1, 2, p3, p3 - sum, sum + 1].sort(() => Math.random() - 0.5);
+            const p1 = sum + 2;
+            const list = [p1, 2];
+            const pool = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].filter(n => n !== p1 && n !== 2).sort(() => Math.random() - 0.5);
+            for (const cand of pool) {
+                if (list.length >= 5) break;
+                if (!list.includes(cand)) list.push(cand);
+            }
+            roamList = list.sort(() => Math.random() - 0.5);
             setPromptUI(`🔥 自由減法【 ? - ? = ${sum} 】：請捉 2 隻相減等於 ${sum} 嘅小兵！`, ``);
         }
     }
@@ -1317,6 +1388,7 @@ function handleAdditionMinionCaught(minion) {
     if (tier === 'free2') {
         if (additionState.caughtA === null) {
             if ((!isSub && num >= sum) || (isSub && num <= sum)) {
+                if (typeof window.recordCognitiveAttempt === 'function') window.recordCognitiveAttempt('number', sum, false, !gameState.roundUsedHint);
                 playGentleNudge(); minion.state = 'wrong'; minion.wrongTimer = 0.6;
                 setPromptUI(isSub ? `減法左台第一個數要大過 ${sum} 先夠減㗎！` : `呢隻係 ${num} 號，已經大過或等於 ${sum} 喇！`, ``);
                 return;
@@ -1336,10 +1408,12 @@ function handleAdditionMinionCaught(minion) {
         } else {
             const ok = isSub ? (additionState.caughtA - num === sum) : (additionState.caughtA + num === sum);
             if (ok) {
+                if (typeof window.recordCognitiveAttempt === 'function') window.recordCognitiveAttempt('number', sum, true, !gameState.roundUsedHint);
                 playCoinSound(); additionState.caughtB = num; minion.isArenaMinion = false; minion.group.visible = false;
                 refreshAdditionStagePods(); syncAdditionBottomCard(); startMinionFusionSequence();
             } else {
                 const needed = isSub ? (additionState.caughtA - sum) : (sum - additionState.caughtA);
+                if (typeof window.recordCognitiveAttempt === 'function') window.recordCognitiveAttempt('number', needed, false, !gameState.roundUsedHint);
                 playGentleNudge(); minion.state = 'wrong'; minion.wrongTimer = 0.6;
                 additionState.targetX = null; additionState.targetZ = null;
                 setPromptUI(`${additionState.caughtA} ${opChar} ${num} 唔等於 ${sum} 喎！請捉「${needed}」號！`, ``);
@@ -1350,11 +1424,13 @@ function handleAdditionMinionCaught(minion) {
 
     const expectedNum = (tier === 'missing') ? additionState.numB : sum;
     if (num === expectedNum) {
+        if (typeof window.recordCognitiveAttempt === 'function') window.recordCognitiveAttempt('number', expectedNum, true, !gameState.roundUsedHint);
         playCoinSound(); minion.isArenaMinion = false; minion.group.visible = false;
         if (tier === 'missing') additionState.caughtB = num;
         else additionState.caughtSum = num;
         refreshAdditionStagePods(); syncAdditionBottomCard(); startMinionFusionSequence();
     } else {
+        if (typeof window.recordCognitiveAttempt === 'function') window.recordCognitiveAttempt('number', expectedNum, false, !gameState.roundUsedHint);
         playGentleNudge(); minion.state = 'wrong'; minion.wrongTimer = 0.6;
         additionState.targetX = null; additionState.targetZ = null;
         setPromptUI(`呢隻係「數字 ${num}」小兵，未啱喎！再數一次！`, ``);
@@ -1420,6 +1496,41 @@ function startHeroJump(brickWrapper) {
 }
 
 function onWindowKeyDown(e) {
+    const settingsModal = document.getElementById('settings-modal');
+    const toyModal = document.getElementById('toy-modal');
+    const catSummaryModal = document.getElementById('cat-sort-summary-modal');
+    const settingsOpen = settingsModal && !settingsModal.classList.contains('hidden');
+    const toyOpen = toyModal && !toyModal.classList.contains('hidden');
+    const catSummaryOpen = catSummaryModal && !catSummaryModal.classList.contains('hidden');
+
+    if (e.key === 'Escape') {
+        if (settingsOpen) toggleSettingsModal(false);
+        else if (toyOpen) toggleToyModal(false);
+        else if (catSummaryOpen) { catSummaryModal.classList.add('hidden'); catSummaryModal.classList.remove('flex'); }
+        return;
+    }
+    if (gameState.inLobby || settingsOpen || toyOpen || catSummaryOpen) return;
+
+    if (e.key === 'h' || e.key === 'H') {
+        e.preventDefault();
+        triggerVisualHint(true);
+        return;
+    }
+    if (e.key === 'r' || e.key === 'R') {
+        e.preventDefault();
+        if (typeof window.speakCantoneseSmart === 'function') {
+            window.speakCantoneseSmart(document.getElementById('prompt-text')?.textContent || '', true);
+        }
+        return;
+    }
+    if ((gameState.mode === 'gacha' || gameState.mode === 'train') && ['1', '2', '3'].includes(e.key)) {
+        const idx = Number(e.key) - 1;
+        if (!gameState.isBusy && interactiveBlocks[idx]) {
+            handleBlockTapped(interactiveBlocks[idx]);
+        }
+        return;
+    }
+
     if (gameState.mode === 'mario') {
         if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') marioMoveStep(-1);
         else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') marioMoveStep(1);
@@ -1450,6 +1561,7 @@ function scheduleAutoVisualPrompt() {
 
 function triggerVisualHint(manualClick = false) {
     if (gameState.mode === 'explore' || gameState.isBusy) return;
+    gameState.roundUsedHint = true;
     if (gameState.mode === 'treasure') {
         treasureHero.hintRevealedThisStep = true;
         updateParadeProgressBanner(); refreshMazeGuideDots(); syncMazeTargetCardDisplay();
@@ -1480,19 +1592,17 @@ function onCanvasPointerMove(event) {
     pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(pointer, camera);
 
-    const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.35);
-    const hitPt = new THREE.Vector3();
-    if (raycaster.ray.intersectPlane(groundPlane, hitPt)) {
+    if (raycaster.ray.intersectPlane(_groundPlane035, _rayHitScratch)) {
         if (gameState.mode === 'shapebridge') {
             if (shapeBridgeState.phase === 'crossing') {
-                shapeBridgeState.targetX = THREE.MathUtils.clamp(hitPt.x, -2.8, 2.8);
+                shapeBridgeState.targetX = THREE.MathUtils.clamp(_rayHitScratch.x, -2.8, 2.8);
             } else if (shapeBridgeState.phase === 'repair' && !gameState.isBusy) {
-                shapeBridgeState.targetX = THREE.MathUtils.clamp(hitPt.x, -6.2, 6.2);
-                shapeBridgeState.targetZ = THREE.MathUtils.clamp(hitPt.z, 0.4, 5.5);
+                shapeBridgeState.targetX = THREE.MathUtils.clamp(_rayHitScratch.x, -6.2, 6.2);
+                shapeBridgeState.targetZ = THREE.MathUtils.clamp(_rayHitScratch.z, 0.4, 5.5);
             }
         } else if (gameState.mode === 'addition' && additionState.phase === 'catch' && !gameState.isBusy) {
-            additionState.targetX = THREE.MathUtils.clamp(hitPt.x, -5.8, 5.8);
-            additionState.targetZ = THREE.MathUtils.clamp(hitPt.z, 0.8, 5.6);
+            additionState.targetX = THREE.MathUtils.clamp(_rayHitScratch.x, -5.8, 5.8);
+            additionState.targetZ = THREE.MathUtils.clamp(_rayHitScratch.z, 0.8, 5.6);
         }
     }
 }
@@ -1594,13 +1704,11 @@ function onCanvasPointerDown(event) {
         if (gameState.mode === 'addition' && additionState.phase === 'readyToFire') { fireAdditionCannon(); return; }
         shapeBridgeState.isPointerDragging = true;
         const st = (gameState.mode === 'addition') ? additionState : shapeBridgeState;
-        const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.35);
-        const hitPt = new THREE.Vector3();
-        if (raycaster.ray.intersectPlane(groundPlane, hitPt)) {
+        if (raycaster.ray.intersectPlane(_groundPlane035, _rayHitScratch)) {
             playPopSound(460);
             st.moveDirX = 0; st.moveDirZ = 0;
-            st.targetX = THREE.MathUtils.clamp(hitPt.x, -5.8, 5.8);
-            st.targetZ = THREE.MathUtils.clamp(hitPt.z, 0.4, 5.6);
+            st.targetX = THREE.MathUtils.clamp(_rayHitScratch.x, -5.8, 5.8);
+            st.targetZ = THREE.MathUtils.clamp(_rayHitScratch.z, 0.4, 5.6);
             if (st.clickMarker) {
                 st.clickMarker.position.set(st.targetX, 0.38, st.targetZ);
                 st.clickMarker.visible = true;
@@ -1610,12 +1718,10 @@ function onCanvasPointerDown(event) {
     }
 
     if (gameState.mode === 'treasure' && !gameState.isBusy) {
-        const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.3);
-        const hitPt = new THREE.Vector3();
-        if (raycaster.ray.intersectPlane(groundPlane, hitPt)) {
+        if (raycaster.ray.intersectPlane(_groundPlane030, _rayHitScratch)) {
             const heroCell = mazeWorldToGrid(treasureHero.currentX, treasureHero.currentZ);
-            let targetCell = mazeWorldToGrid(hitPt.x, hitPt.z);
-            if (treasureHero.allRescued && hitPt.z < -5.2) targetCell = { col: 4, row: 0 };
+            let targetCell = mazeWorldToGrid(_rayHitScratch.x, _rayHitScratch.z);
+            if (treasureHero.allRescued && _rayHitScratch.z < -5.2) targetCell = { col: 4, row: 0 };
             if (isMazeCellWalkable(targetCell.col, targetCell.row)) {
                 playPopSound(460);
                 treasureHero.moveDirX = 0; treasureHero.moveDirZ = 0;
@@ -1649,6 +1755,7 @@ function handleBlockTapped(block) {
     if (gameState.mode === 'treasure') {
         if (block.rescued) return;
         if (tappedKey === gameState.targetKey) {
+            if (typeof window.recordCognitiveAttempt === 'function') window.recordCognitiveAttempt('number', tappedKey, true, !treasureHero.hintRevealedThisStep);
             block.rescued = true; block.state = 'idle';
             if (block.haloMesh) block.haloMesh.material.opacity = 0;
             block.group.scale.setScalar(0.56); block.bodyMesh.rotation.x = 0;
@@ -1682,6 +1789,7 @@ function handleBlockTapped(block) {
                 treasureHero.pathQueue = findMazePathBFS(heroCell.col, heroCell.row, 4, 0);
             }
         } else {
+            if (typeof window.recordCognitiveAttempt === 'function') window.recordCognitiveAttempt('number', gameState.targetKey, false, !treasureHero.hintRevealedThisStep);
             playGentleNudge(); block.state = 'wrong'; block.wrongTimer = 0.6;
             treasureHero.pathQueue = []; treasureHero.moveDirX = 0; treasureHero.moveDirZ = 0;
             const targetMeta = getCognitiveItemMeta(gameState.targetKey);
@@ -1692,6 +1800,7 @@ function handleBlockTapped(block) {
     }
 
     if (tappedKey === gameState.targetKey) {
+        if (typeof window.recordCognitiveAttempt === 'function') window.recordCognitiveAttempt(gameState.subject, tappedKey, true, !gameState.roundUsedHint);
         gameState.isBusy = true; block.state = 'celebrate';
         if (block.haloMesh) block.haloMesh.material.opacity = 0;
         emitStarParticles(block.group.position);
@@ -1709,9 +1818,10 @@ function handleBlockTapped(block) {
         } else {
             setPromptUI(`好叻呀！答啱喇，呢個係「${tappedMeta.title}」！`, ``);
             if (isMario) triggerMarioGoalRun();
-            else setTimeout(() => { if (!isToyModalOpen()) startNewRound(); }, 2200);
+            else scheduleRoundTimeout(() => { if (!gameState.inLobby && !isToyModalOpen()) startNewRound(); }, 2200);
         }
     } else {
+        if (typeof window.recordCognitiveAttempt === 'function') window.recordCognitiveAttempt(gameState.subject, gameState.targetKey, false, !gameState.roundUsedHint);
         playGentleNudge(); block.state = 'wrong'; block.wrongTimer = 0.7;
         if (block.isMarioBrick) block.bumpOffset = 0.25;
         if (block.bodyMesh && Array.isArray(block.bodyMesh.material)) {
@@ -1719,7 +1829,7 @@ function handleBlockTapped(block) {
         }
         const targetMeta = getCognitiveItemMeta(gameState.targetKey);
         setPromptUI(`呢個係「${tappedMeta.title}」，我哋再搵下「${targetMeta.title}」啦！`, ``);
-        setTimeout(() => triggerVisualHint(false), 900);
+        scheduleRoundTimeout(() => triggerVisualHint(false), 900);
     }
 }
 
@@ -1733,18 +1843,18 @@ function triggerMazeCastleVictory() {
     setPromptUI(`👑 巡遊大成功！已帶齊 ${seqStr} 進入皇冠城堡！`, ``);
 
     [[-2.4, 3.5, -7.8], [2.4, 3.5, -7.8], [0, 4.2, -8.2], [-3.2, 3.0, -6.8], [3.2, 3.0, -6.8]].forEach(([fx, fy, fz], idx) => {
-        activeCountingTimeouts.push(setTimeout(() => { playCoinSound(); emitStarParticles(new THREE.Vector3(fx, fy, fz)); }, idx * 320));
+        scheduleRoundTimeout(() => { playCoinSound(); emitStarParticles(new THREE.Vector3(fx, fy, fz)); }, idx * 320);
     });
-    activeCountingTimeouts.push(setTimeout(() => {
+    scheduleRoundTimeout(() => {
         treasureHero.mazeLevelIdx = (treasureHero.mazeLevelIdx || 0) + 1;
-        if (!isToyModalOpen()) startNewRound();
-    }, 2700));
+        if (!gameState.inLobby && !isToyModalOpen()) startNewRound();
+    }, 2700);
 }
 
 function triggerMarioGoalRun() {
     marioHero.runningToFlag = true; marioHero.targetX = 4.55;
     playStageClearFanfare(); emitStarParticles(new THREE.Vector3(5.1, 3.5, 0.8));
-    setTimeout(() => { if (!isToyModalOpen()) startNewRound(); }, 2200);
+    scheduleRoundTimeout(() => { if (!gameState.inLobby && !isToyModalOpen()) startNewRound(); }, 2200);
 }
 
 function runQuantityCountingSequence(itemKey, autoAdvanceAfter, isCoin = false) {
@@ -1784,7 +1894,7 @@ function runQuantityCountingSequence(itemKey, autoAdvanceAfter, isCoin = false) 
             if (gameState.mode === 'mario') triggerMarioGoalRun();
             else activeCountingTimeouts.push(setTimeout(() => {
                 if (gameState.mode === 'train') trainAnimState.targetX = 14;
-                setTimeout(() => { if (!isToyModalOpen()) startNewRound(); }, 650);
+                scheduleRoundTimeout(() => { if (!gameState.inLobby && !isToyModalOpen()) startNewRound(); }, 650);
             }, 1100));
         } else {
             gameState.isBusy = false;
@@ -1821,6 +1931,8 @@ function showNewToyRewardModal(toyObj) {
     playStageClearFanfare();
     document.getElementById('new-reward-banner').classList.remove('hidden');
     document.getElementById('new-reward-name').textContent = `${toyObj.icon} ${toyObj.name}`;
+    const bubble = document.getElementById('toy-speech-bubble');
+    if (bubble) bubble.classList.add('hidden');
     renderToyCabinetGrid();
     document.getElementById('toy-modal').classList.remove('hidden');
 }
@@ -1833,11 +1945,24 @@ function renderToyCabinetGrid() {
         const card = document.createElement('button');
         if (isUnlocked) {
             card.className = 'btn-toy-sm bg-gradient-to-b from-pink-50 to-amber-50 hover:from-amber-100 hover:to-pink-100 border-2 border-pink-300 rounded-2xl p-3 flex flex-col items-center justify-center gap-1 text-center';
-            card.onclick = () => playCoinSound();
-            card.innerHTML = `<span class="text-4xl sm:text-5xl mb-1">${toy.icon}</span><span class="text-xs sm:text-sm font-black text-slate-800">${toy.name}</span><span class="text-[11px] font-bold text-pink-600 bg-pink-100 px-2 py-0.5 rounded-full">✨ 已收集</span>`;
+            card.onclick = () => {
+                playCoinSound();
+                card.classList.remove('animate-toy-pop');
+                void card.offsetWidth;
+                card.classList.add('animate-toy-pop');
+                const bubble = document.getElementById('toy-speech-bubble');
+                if (bubble) {
+                    bubble.textContent = `${toy.icon} ${toy.name}：「${toy.desc}」`;
+                    bubble.classList.remove('hidden');
+                }
+                if (window.voiceReadEnabled && typeof window.speakCantoneseSmart === 'function') {
+                    window.speakCantoneseSmart(`${toy.name}！${toy.desc}`, true);
+                }
+            };
+            card.innerHTML = `<span class="text-4xl sm:text-5xl mb-1">${toy.icon}</span><span class="text-xs sm:text-sm font-black text-slate-800 whitespace-nowrap">${toy.name}</span><span class="text-[10px] sm:text-[11px] font-bold text-pink-600 bg-pink-100 px-2 py-0.5 rounded-full whitespace-nowrap">✨ 已收集</span>`;
         } else {
-            card.className = 'bg-slate-100 border-2 border-dashed border-slate-300 rounded-2xl p-3 flex flex-col items-center justify-center gap-1 text-center opacity-70 cursor-default';
-            card.innerHTML = `<span class="text-3xl sm:text-4xl text-slate-400 mb-1">🔒</span><span class="text-xs sm:text-sm font-bold text-slate-400">第 ${toy.num} 號玩具</span><span class="text-[11px] text-slate-400">集齊5星解鎖</span>`;
+            card.className = 'bg-slate-100 border-2 border-dashed border-slate-300 rounded-2xl p-2.5 sm:p-3 flex flex-col items-center justify-center gap-1 text-center opacity-70 cursor-default';
+            card.innerHTML = `<span class="text-3xl sm:text-4xl text-slate-400 mb-1">🔒</span><span class="text-[11px] sm:text-xs font-bold text-slate-400 whitespace-nowrap">第 ${toy.num} 號玩具</span><span class="text-[10px] text-slate-400 whitespace-nowrap">集齊5星解鎖</span>`;
         }
         grid.appendChild(card);
     });
@@ -1847,35 +1972,68 @@ function isToyModalOpen() { return !document.getElementById('toy-modal').classLi
 
 function toggleToyModal(show) {
     playPopSound(500);
+    const bubble = document.getElementById('toy-speech-bubble');
+    if (bubble) bubble.classList.add('hidden');
     if (show) {
         document.getElementById('new-reward-banner').classList.add('hidden');
         renderToyCabinetGrid();
         document.getElementById('toy-modal').classList.remove('hidden');
     } else {
         document.getElementById('toy-modal').classList.add('hidden');
-        if (gameState.isBusy) startNewRound();
+        if (gameState.isBusy && !gameState.inLobby) startNewRound();
     }
 }
+
+window.switchSettingsTab = function (tabId, silent = false) {
+    if (!silent) playPopSound(500);
+    const tabs = ['general', 'lock', 'report'];
+    tabs.forEach(t => {
+        const panel = document.getElementById(`settings-tab-${t}`);
+        const btn = document.getElementById(`settings-tab-btn-${t}`);
+        const active = (t === tabId);
+        if (panel) panel.classList.toggle('hidden', !active);
+        if (btn) {
+            btn.className = active
+                ? 'py-2 px-2 rounded-xl font-black text-xs sm:text-sm bg-indigo-600 text-white shadow-sm transition-all'
+                : 'py-2 px-2 rounded-xl font-black text-xs sm:text-sm text-slate-600 hover:bg-white/70 transition-all';
+        }
+    });
+    if (tabId === 'report' && typeof window.renderLearningReportUI === 'function') {
+        window.renderLearningReportUI();
+    }
+};
 
 function toggleSettingsModal(show) {
     playPopSound(480);
     const modal = document.getElementById('settings-modal');
-    if (show) { syncSettingsUI(); modal.classList.remove('hidden'); }
-    else modal.classList.add('hidden');
+    if (show) {
+        syncSettingsUI();
+        modal.classList.remove('hidden');
+        window.switchSettingsTab('general', true);
+    } else {
+        modal.classList.add('hidden');
+    }
 }
 
 function updateSetting(key, value) {
     playPopSound(540);
     gameState.settings[key] = value;
     if (key === 'lowDistraction') {
-        const isCustom = ['treasure', 'addition', 'shapebridge'].includes(gameState.mode);
+        const isCustom = ['treasure', 'addition', 'shapebridge', 'colorsplash', 'categorysort'].includes(gameState.mode);
         environmentGroup.visible = !value && !isCustom;
-        scene.background = new THREE.Color(value ? '#F8FAFC' : '#CBEBFB');
+        scene.background = new THREE.Color(value ? '#F1F5F9' : '#CBEBFB');
         const floor = scene.getObjectByName('mainFloor');
         if (floor) floor.material.color.set(value ? '#E2E8F0' : '#9AE66E');
     }
     syncSettingsUI();
-    startNewRound();
+    if (typeof window.saveGameProgress === 'function') window.saveGameProgress();
+    if (key === 'voiceRate') {
+        if (window.voiceReadEnabled && typeof window.speakCantoneseSmart === 'function') {
+            window.speakCantoneseSmart('你好！呢個係新嘅讀題速度！', true);
+        }
+        return;
+    }
+    if (!gameState.inLobby) startNewRound();
 }
 
 function syncSettingsUI() {
@@ -1896,6 +2054,14 @@ function syncSettingsUI() {
         if (el) el.className = `setting-pill py-3 px-2 rounded-2xl font-bold text-sm sm:text-base border-2 transition-all ${s.choices === c ? activeClass : inactiveClass}`;
     });
 
+    const vRate = Number(s.voiceRate) || 0.94;
+    const slowBtn = document.getElementById('set-vrate-slow');
+    const normBtn = document.getElementById('set-vrate-normal');
+    const fastBtn = document.getElementById('set-vrate-fast');
+    if (slowBtn) slowBtn.className = `setting-pill py-2.5 px-2 rounded-2xl font-bold text-sm border-2 transition-all ${vRate <= 0.85 ? activeClass : inactiveClass}`;
+    if (normBtn) normBtn.className = `setting-pill py-2.5 px-2 rounded-2xl font-bold text-sm border-2 transition-all ${(vRate > 0.85 && vRate < 1.0) ? activeClass : inactiveClass}`;
+    if (fastBtn) fastBtn.className = `setting-pill py-2.5 px-2 rounded-2xl font-bold text-sm border-2 transition-all ${vRate >= 1.0 ? activeClass : inactiveClass}`;
+
     document.getElementById('set-bg-rich').className = `setting-pill py-3 px-3 rounded-2xl font-bold text-sm border-2 transition-all flex items-center justify-center gap-2 ${!s.lowDistraction ? activeClass : inactiveClass}`;
     document.getElementById('set-bg-calm').className = `setting-pill py-3 px-3 rounded-2xl font-bold text-sm border-2 transition-all flex items-center justify-center gap-2 ${s.lowDistraction ? activeClass : inactiveClass}`;
 
@@ -1914,9 +2080,12 @@ function syncSettingsUI() {
 function animate() {
     requestAnimationFrame(animate);
     const dt = Math.min(clock.getDelta(), 0.1);
+    if (document.hidden) return;
     const elapsed = clock.getElapsedTime();
 
-    cloudsList.forEach(c => { c.position.x = c.userData.baseX + Math.sin(elapsed * c.userData.speed) * 1.4; });
+    if (!gameState.settings.lowDistraction) {
+        cloudsList.forEach(c => { c.position.x = c.userData.baseX + Math.sin(elapsed * c.userData.speed) * 1.4; });
+    }
     if (gachaSpinTimer > 0 && gachaDialMesh) { gachaSpinTimer -= dt; gachaDialMesh.rotation.z += dt * 10; }
 
     if (trainGroup.visible) {
@@ -1968,12 +2137,15 @@ function animate() {
 
     const tierBarEl = document.getElementById('maze-tier-bar');
     if (tierBarEl) {
-        const showTier = !gameState.inLobby && ['treasure', 'addition', 'shapebridge'].includes(gameState.mode);
-        tierBarEl.style.display = showTier ? 'flex' : 'none';
+        const showTier = !gameState.inLobby && ['treasure', 'addition', 'shapebridge', 'colorsplash', 'categorysort'].includes(gameState.mode);
+        const wantTierDisp = showTier ? 'flex' : 'none';
+        if (tierBarEl.style.display !== wantTierDisp) tierBarEl.style.display = wantTierDisp;
     }
     const eqHudEl = document.getElementById('addition-equation-hud');
-    if (eqHudEl && (gameState.mode !== 'addition' || gameState.inLobby)) {
-        eqHudEl.style.display = 'none';
+    if (eqHudEl) {
+        const showEq = (gameState.mode === 'addition' && !gameState.inLobby);
+        const wantEqDisp = showEq ? 'flex' : 'none';
+        if (eqHudEl.style.display !== wantEqDisp) eqHudEl.style.display = wantEqDisp;
     }
 
     // 4C. Animate 【1-2-3-4-5 迷宮救兵大巡遊】
@@ -2168,7 +2340,7 @@ function animate() {
                 ansMinion.visible = false; additionState.phase = 'celebrate'; additionState.ufoHitTimer = 1.8; gameState.isBusy = true;
                 playStageClearFanfare(); emitStarParticles(ufoPos.clone()); awardStarProgress();
                 setPromptUI(`💥 轟隆！正中目標！【 ${additionState.caughtA} ${additionState.opChar || '+'} ${additionState.caughtB} = ${additionState.targetSum} 】成功擊退飛碟！`, ``);
-                activeCountingTimeouts.push(setTimeout(() => { if (!isToyModalOpen()) startNewRound(); }, 2200));
+                scheduleRoundTimeout(() => { if (!gameState.inLobby && !isToyModalOpen()) startNewRound(); }, 2200);
             }
         }
 
@@ -2271,9 +2443,9 @@ function animate() {
                 awardStarProgress();
                 setPromptUI(`👑 彩虹大橋衝線成功！馬利奧食晒金幣抵達奇幻形狀大城堡喇！`, ``);
                 [[-2.5, 3.8, -6.8], [2.5, 3.8, -6.8], [0, 4.4, -7.2], [-3.2, 3.2, -5.8], [3.2, 3.2, -5.8]].forEach(([fx, fy, fz], idx) => {
-                    activeCountingTimeouts.push(setTimeout(() => { playCoinSound(); emitStarParticles(new THREE.Vector3(fx, fy, fz)); }, idx * 280));
+                    scheduleRoundTimeout(() => { playCoinSound(); emitStarParticles(new THREE.Vector3(fx, fy, fz)); }, idx * 280);
                 });
-                activeCountingTimeouts.push(setTimeout(() => { if (!isToyModalOpen()) startNewRound(); }, 2500));
+                scheduleRoundTimeout(() => { if (!gameState.inLobby && !isToyModalOpen()) startNewRound(); }, 2500);
             }
         }
 
@@ -2515,10 +2687,10 @@ function animate() {
         item.group.position.y = (item.baseY || 0.55) + Math.abs(Math.sin(item.bouncePhase)) * 0.15;
         item.group.rotation.y += dt * 2.2;
 
-        const proj = item.group.position.clone();
-        proj.y += 0.72; proj.project(camera);
-        item.labelEl.style.left = `${(proj.x * 0.5 + 0.5) * window.innerWidth}px`;
-        item.labelEl.style.top = `${(-proj.y * 0.5 + 0.5) * window.innerHeight}px`;
+        _projScratchVec.copy(item.group.position);
+        _projScratchVec.y += 0.72; _projScratchVec.project(camera);
+        item.labelEl.style.left = `${(_projScratchVec.x * 0.5 + 0.5) * window.innerWidth}px`;
+        item.labelEl.style.top = `${(-_projScratchVec.y * 0.5 + 0.5) * window.innerHeight}px`;
     });
 
     for (let i = activeParticles.length - 1; i >= 0; i--) {
@@ -2810,12 +2982,14 @@ function handleColorMinionLoaded(minion) {
 
     const needed = colorSplashState.sculptures.some(s => !s.painted && s.colorId === cId);
     if (!needed) {
+        if (typeof window.recordCognitiveAttempt === 'function') window.recordCognitiveAttempt('color', cId, false, !gameState.roundUsedHint);
         playGentleNudge();
         minion.state = 'wrong'; minion.wrongTimer = 0.6;
         setPromptUI(`對岸無玩具需要「${spec.title}」喎！請揀另一隻顏色小兵！`, ``);
         return;
     }
 
+    if (typeof window.recordCognitiveAttempt === 'function') window.recordCognitiveAttempt('color', cId, true, !gameState.roundUsedHint);
     playCoinSound();
     colorSplashState.loadedColor = cId;
     emitColorSplashParticles(new THREE.Vector3(minion.homeX, 1.5, minion.homeZ), spec.numHex);
@@ -2830,6 +3004,7 @@ function fireColorWaterGunAt(sculp) {
     const loadedSpec = getVividSpec(loaded);
 
     if (sculp.colorId !== loaded) {
+        if (typeof window.recordCognitiveAttempt === 'function') window.recordCognitiveAttempt('color', sculp.colorId, false, !gameState.roundUsedHint);
         playGentleNudge();
         sculp.toyGroup.position.y = 0.6;
         setTimeout(() => { sculp.toyGroup.position.y = 0.34; }, 220);
@@ -2837,6 +3012,7 @@ function fireColorWaterGunAt(sculp) {
         return;
     }
 
+    if (typeof window.recordCognitiveAttempt === 'function') window.recordCognitiveAttempt('color', sculp.colorId, true, !gameState.roundUsedHint);
     ensureColorSplashActionBtn().classList.add('hidden');
     playMarioJumpSound();
     colorSplashState.phase = 'spraying';
@@ -2927,9 +3103,9 @@ function updateColorSplashFrame(dt, elapsed) {
             playStageClearFanfare(); awardStarProgress();
             setPromptUI(`🌈 染色大成功！馬利奧衝入彩虹顏料大城堡喇！`, ``);
             [[-2.5, 3.6, -6.0, 0xFF1744], [0, 4.2, -6.2, 0xFFD600], [2.5, 3.6, -6.0, 0x00B0FF]].forEach(([fx, fy, fz, col], idx) => {
-                activeCountingTimeouts.push(setTimeout(() => { playCoinSound(); emitColorSplashParticles(new THREE.Vector3(fx, fy, fz), col); }, idx * 320));
+                scheduleRoundTimeout(() => { playCoinSound(); emitColorSplashParticles(new THREE.Vector3(fx, fy, fz), col); }, idx * 320);
             });
-            activeCountingTimeouts.push(setTimeout(() => { if (!isToyModalOpen()) startNewRound(); }, 2500));
+            scheduleRoundTimeout(() => { if (!gameState.inLobby && !isToyModalOpen()) startNewRound(); }, 2500);
         }
     }
 
@@ -3095,11 +3271,14 @@ function updateColorSplashFrame(dt, elapsed) {
         if (csBtn) csBtn.classList.add('hidden');
         if (gameState.mode === 'colorsplash') {
             clearTimeout(autoPromptTimer);
+            clearRoundTimeouts();
             clearCountingObjects();
             numberBlocksGroup.clear();
             interactiveBlocks = [];
             gameState.isBusy = false;
+            gameState.roundUsedHint = false;
             setupColorSplashRound();
+            if (!gameState.inLobby) scheduleAutoVisualPrompt();
             return;
         }
         if (typeof colorSplashGroup !== 'undefined') colorSplashGroup.visible = false;
@@ -3157,6 +3336,7 @@ function updateColorSplashFrame(dt, elapsed) {
     const _origHint = triggerVisualHint;
     triggerVisualHint = function (manualClick = false) {
         if (gameState.mode === 'colorsplash') {
+            gameState.roundUsedHint = true;
             if (manualClick) playPopSound(660);
             if (colorSplashState.tier === 'memory') {
                 colorSplashState.memoryHidden = false;
@@ -3170,7 +3350,13 @@ function updateColorSplashFrame(dt, elapsed) {
 
     const _origKeyDown = onWindowKeyDown;
     onWindowKeyDown = function (e) {
-        if (gameState.mode === 'colorsplash') {
+        const settingsModal = document.getElementById('settings-modal');
+        const toyModal = document.getElementById('toy-modal');
+        const catSummaryModal = document.getElementById('cat-sort-summary-modal');
+        const settingsOpen = settingsModal && !settingsModal.classList.contains('hidden');
+        const toyOpen = toyModal && !toyModal.classList.contains('hidden');
+        const catSummaryOpen = catSummaryModal && !catSummaryModal.classList.contains('hidden');
+        if (gameState.mode === 'colorsplash' && !gameState.inLobby && !settingsOpen && !toyOpen && !catSummaryOpen && e.key !== 'Escape' && !['h', 'H', 'r', 'R'].includes(e.key)) {
             if (colorSplashState.loadedColor && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); autoFireColorWaterGun(); return; }
             if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') setTreasureMoveDir(-1, colorSplashState.moveDirZ);
             else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') setTreasureMoveDir(1, colorSplashState.moveDirZ);
@@ -3198,12 +3384,11 @@ function updateColorSplashFrame(dt, elapsed) {
             pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
             pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
             raycaster.setFromCamera(pointer, camera);
-            const hitPt = new THREE.Vector3();
-            if (raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.35), hitPt)) {
-                if (colorSplashState.phase === 'crossing') colorSplashState.targetX = THREE.MathUtils.clamp(hitPt.x, -2.8, 2.8);
+            if (raycaster.ray.intersectPlane(_groundPlane035, _rayHitScratch)) {
+                if (colorSplashState.phase === 'crossing') colorSplashState.targetX = THREE.MathUtils.clamp(_rayHitScratch.x, -2.8, 2.8);
                 else if (colorSplashState.phase === 'paint') {
-                    colorSplashState.targetX = THREE.MathUtils.clamp(hitPt.x, -5.8, 5.8);
-                    colorSplashState.targetZ = THREE.MathUtils.clamp(hitPt.z, 0.9, 5.4);
+                    colorSplashState.targetX = THREE.MathUtils.clamp(_rayHitScratch.x, -5.8, 5.8);
+                    colorSplashState.targetZ = THREE.MathUtils.clamp(_rayHitScratch.z, 0.9, 5.4);
                 }
             }
             return;
@@ -3262,14 +3447,10 @@ function updateColorSplashFrame(dt, elapsed) {
         const now = performance.now();
         const csDt = Math.min((now - _csLast) / 1000, 0.1);
         _csLast = now;
-        if (typeof colorSplashGroup !== 'undefined' && colorSplashGroup.visible && colorSplashState.heroMesh) {
+        if (!document.hidden && typeof colorSplashGroup !== 'undefined' && colorSplashGroup.visible && colorSplashState.heroMesh) {
             updateColorSplashFrame(csDt, now / 1000);
         }
         _origAnimate();
-        if (!gameState.inLobby && gameState.mode === 'colorsplash') {
-            const tb = document.getElementById('maze-tier-bar');
-            if (tb) tb.style.display = 'flex';
-        }
     };
 })();
 /********************************************************************
@@ -3290,6 +3471,11 @@ function updateColorSplashFrame(dt, elapsed) {
             document.body.appendChild(stack);
         }
         let maxBottom = 52;
+        const headerEl = document.querySelector('header');
+        if (headerEl) {
+            const hRect = headerEl.getBoundingClientRect();
+            if (hRect.bottom > 0) maxBottom = Math.max(maxBottom, hRect.bottom);
+        }
         ['status-mode-badge', 'stars-bar', 'btn-visual-hint'].forEach(id => {
             const el = document.getElementById(id);
             if (el) {
@@ -3297,7 +3483,7 @@ function updateColorSplashFrame(dt, elapsed) {
                 if (rect.bottom > 0) maxBottom = Math.max(maxBottom, rect.bottom);
             }
         });
-        stack.style.top = `${Math.min(135, Math.round(maxBottom + 6))}px`;
+        stack.style.top = `${Math.min(180, Math.round(maxBottom + 6))}px`;
         return stack;
     }
 
@@ -3325,12 +3511,13 @@ function updateColorSplashFrame(dt, elapsed) {
 
         const hasCornerDpad = ['treasure', 'addition', 'shapebridge', 'colorsplash'].includes(gameState.mode);
         if (hasCornerDpad) {
-            banner.className = 'fixed left-2.5 sm:left-4 bottom-16 sm:bottom-20 z-20 pointer-events-none bg-white/90 backdrop-blur-md px-2.5 py-1.5 rounded-2xl border-2 border-amber-300 shadow-md flex items-center gap-1.5 max-w-[62vw] sm:max-w-[460px]' + (wasHidden ? ' hidden' : '');
+            banner.className = 'fixed left-2.5 sm:left-4 bottom-16 sm:bottom-20 z-20 pointer-events-none bg-white/90 backdrop-blur-md px-2.5 py-1.5 rounded-2xl border-2 border-amber-300 shadow-md flex items-center gap-1.5 max-w-[calc(100vw-20px)] sm:max-w-[460px]' + (wasHidden ? ' hidden' : '');
         } else {
             if (dots.previousElementSibling) dots.previousElementSibling.style.display = 'block';
             const bottomCls = (gameState.mode === 'mario') ? 'bottom-20 sm:bottom-24' : 'bottom-16 sm:bottom-20';
             banner.className = `fixed left-2.5 sm:left-4 ${bottomCls} z-20 pointer-events-none bg-white/92 backdrop-blur-md px-3 py-1.5 rounded-2xl border-2 border-amber-300 shadow-lg flex items-center gap-2 max-w-[92vw] sm:max-w-[620px]` + (wasHidden ? ' hidden' : '');
         }
+        if (typeof window.upgradeBottomLeftPromptAndBanner === 'function') window.upgradeBottomLeftPromptAndBanner();
     };
 
     if (typeof updateAdditionEquationHUD === 'function') {
@@ -3361,18 +3548,8 @@ function updateColorSplashFrame(dt, elapsed) {
     window.addEventListener('resize', dockTopFloatingBars);
 
     // ==================== 步驟 3：補齊新遊戲「提示」視覺指引 + iPad 觸控防卡掣 ====================
-    const style = document.createElement('style');
-    style.textContent = `
-        body, #canvas-container, #canvas-container canvas, #treasure-dpad-bar, #treasure-dpad-bar button, #mario-controls-bar button {
-            touch-action: none;
-            -webkit-user-select: none;
-            user-select: none;
-            -webkit-touch-callout: none;
-        }
-    `;
-    document.head.appendChild(style);
-
-    const stopAllHeroDirs = () => {
+    const stopAllHeroDirs = (e) => {
+        if (typeof window.dpadRelease === 'function') window.dpadRelease(e);
         if (typeof setTreasureMoveDir === 'function') setTreasureMoveDir(0, 0);
     };
     window.addEventListener('pointerup', stopAllHeroDirs);
@@ -3383,6 +3560,7 @@ function updateColorSplashFrame(dt, elapsed) {
         const _prevHint = triggerVisualHint;
         triggerVisualHint = function (manualClick = false) {
             if (gameState.isBusy || gameState.mode === 'explore') return;
+            gameState.roundUsedHint = true;
 
             if (gameState.mode === 'shapebridge' && typeof shapeBridgeState !== 'undefined') {
                 if (manualClick) playPopSound(660);
@@ -3443,20 +3621,211 @@ function updateColorSplashFrame(dt, elapsed) {
         };
     }
 
-    // ==================== 步驟 4：自動存檔 + 廣東話語音讀題開關 ====================
+    // ==================== 步驟 4：自動存檔 + 廣東話語音讀題 + 學習報告 ====================
     const SAVE_KEY = 'wonderland3d_save_v1';
+    const STATS_KEY = 'wonderland3d_stats_v1';
     window.voiceReadEnabled = true;
+
+    function createEmptyStats() {
+        return {
+            subjects: {
+                number: { correct: 0, wrong: 0, independent: 0, hinted: 0, items: {} },
+                color: { correct: 0, wrong: 0, independent: 0, hinted: 0, items: {} },
+                shape: { correct: 0, wrong: 0, independent: 0, hinted: 0, items: {} },
+                category: { correct: 0, wrong: 0, independent: 0, hinted: 0, items: {} }
+            },
+            totalCompletedRounds: 0
+        };
+    }
+
+    function loadLearningStats() {
+        try {
+            const raw = localStorage.getItem(STATS_KEY);
+            if (!raw) return createEmptyStats();
+            const parsed = JSON.parse(raw);
+            const base = createEmptyStats();
+            if (parsed && parsed.subjects) {
+                Object.keys(base.subjects).forEach(k => {
+                    if (parsed.subjects[k]) {
+                        base.subjects[k] = Object.assign(base.subjects[k], parsed.subjects[k]);
+                        if (!base.subjects[k].items || typeof base.subjects[k].items !== 'object') {
+                            base.subjects[k].items = {};
+                        }
+                    }
+                });
+            }
+            if (typeof parsed?.totalCompletedRounds === 'number') {
+                base.totalCompletedRounds = parsed.totalCompletedRounds;
+            }
+            return base;
+        } catch (e) {
+            return createEmptyStats();
+        }
+    }
+
+    let learningStats = loadLearningStats();
+
+    function saveLearningStats() {
+        try {
+            localStorage.setItem(STATS_KEY, JSON.stringify(learningStats));
+        } catch (e) {}
+    }
+
+    window.recordCognitiveAttempt = function (subject, itemKey, isCorrect, isIndependent = true) {
+        const subj = learningStats.subjects[subject] ? subject : 'number';
+        const bucket = learningStats.subjects[subj];
+        const keyStr = String(itemKey);
+        if (!bucket.items[keyStr]) {
+            bucket.items[keyStr] = { correct: 0, wrong: 0, independent: 0, hinted: 0 };
+        }
+        const it = bucket.items[keyStr];
+        if (isCorrect) {
+            bucket.correct += 1;
+            it.correct += 1;
+            if (isIndependent) {
+                bucket.independent += 1;
+                it.independent += 1;
+            } else {
+                bucket.hinted += 1;
+                it.hinted += 1;
+            }
+            learningStats.totalCompletedRounds += 1;
+        } else {
+            bucket.wrong += 1;
+            it.wrong += 1;
+        }
+        saveLearningStats();
+    };
+
+    window.lockWeakTargets = function (subj) {
+        const bucket = learningStats.subjects[subj];
+        if (!bucket || !['number', 'color', 'shape'].includes(subj)) return;
+        const weakKeys = Object.entries(bucket.items)
+            .map(([k, st]) => {
+                const total = (st.correct || 0) + (st.wrong || 0);
+                const struggleScore = ((st.wrong || 0) * 2 + (st.hinted || 0)) / Math.max(1, total);
+                return { key: subj === 'number' ? Number(k) : k, wrong: st.wrong || 0, hinted: st.hinted || 0, score: struggleScore };
+            })
+            .filter(x => (x.wrong > 0 || x.hinted > 0) && (subj !== 'number' || (x.key >= 1 && x.key <= 10)))
+            .sort((a, b) => b.score - a.score)
+            .slice(0, 3)
+            .map(x => x.key);
+        if (!weakKeys.length) return;
+        if (!gameState.settings.lockedTargets) {
+            gameState.settings.lockedTargets = { number: [], color: [], shape: [] };
+        }
+        gameState.settings.lockedTargets[subj] = weakKeys;
+        playSuccessChime();
+        saveGameProgress();
+        if (typeof window.refreshVisualStepFlowchart === 'function') window.refreshVisualStepFlowchart(true);
+        if (gameState.subject !== subj) {
+            switchSubject(subj);
+        } else if (!gameState.inLobby) {
+            startNewRound();
+        }
+        window.renderLearningReportUI();
+        if (typeof window.switchSettingsTab === 'function') window.switchSettingsTab('lock', true);
+        if (typeof window.switchTargetLockTab === 'function') window.switchTargetLockTab(subj);
+    };
+
+    window.resetLearningStats = function () {
+        playPopSound(420);
+        learningStats = createEmptyStats();
+        saveLearningStats();
+        window.renderLearningReportUI();
+    };
+
+    window.renderLearningReportUI = function () {
+        const box = document.getElementById('settings-tab-report');
+        if (!box) return;
+        const subjMeta = [
+            { id: 'number', icon: '🔢', label: '數字認知', canLock: true },
+            { id: 'color', icon: '🎨', label: '顏色認知', canLock: true },
+            { id: 'shape', icon: '🔺', label: '形狀認知', canLock: true },
+            { id: 'category', icon: '🧺', label: '語義分類', canLock: false }
+        ];
+        let totalCorrect = 0, totalWrong = 0, totalInd = 0;
+        subjMeta.forEach(s => {
+            const b = learningStats.subjects[s.id];
+            totalCorrect += b.correct || 0;
+            totalWrong += b.wrong || 0;
+            totalInd += b.independent || 0;
+        });
+        const totalTries = totalCorrect + totalWrong;
+        const indRate = totalCorrect > 0 ? Math.round((totalInd / totalCorrect) * 100) : 0;
+
+        const cardsHtml = subjMeta.map(s => {
+            const b = learningStats.subjects[s.id];
+            const tries = (b.correct || 0) + (b.wrong || 0);
+            const acc = tries > 0 ? Math.round(((b.correct || 0) / tries) * 100) : 0;
+            const weakEntries = Object.entries(b.items)
+                .map(([k, st]) => ({ k, wrong: st.wrong || 0, hinted: st.hinted || 0, total: (st.correct || 0) + (st.wrong || 0) }))
+                .filter(x => x.wrong > 0 || x.hinted > 0)
+                .sort((a, b2) => (b2.wrong * 2 + b2.hinted) - (a.wrong * 2 + a.hinted))
+                .slice(0, 3);
+
+            const weakNames = weakEntries.map(w => {
+                if (s.id === 'category') {
+                    const catNames = { fruit: '水果', vehicle: '交通工具', animal: '動物', daily: '日常用品' };
+                    return catNames[w.k] || w.k;
+                }
+                const m = getCognitiveItemMeta(s.id === 'number' ? Number(w.k) : w.k, s.id);
+                return s.id === 'number' ? `數字 ${w.k}` : m.title;
+            });
+
+            return `
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-black text-slate-800 text-sm">${s.icon} ${s.label}</span>
+                        <span class="text-xs font-black text-indigo-600">${tries > 0 ? `準確度 ${acc}%（${b.correct}/${tries}）` : '暫無記錄'}</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                        <div class="h-full bg-gradient-to-r from-emerald-400 to-teal-500 rounded-full transition-all" style="width:${acc}%"></div>
+                    </div>
+                    ${weakNames.length > 0 ? `
+                        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                            <span class="text-xs font-bold text-rose-600">可加強：${weakNames.join('、')}</span>
+                            ${s.canLock ? `<button type="button" onclick="window.lockWeakTargets('${s.id}')" class="btn-toy-sm bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-black px-2.5 py-1 rounded-xl">🔒 一鍵鎖定弱項重點練習</button>` : ''}
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+        }).join('');
+
+        box.innerHTML = `
+            <div class="grid grid-cols-3 gap-2">
+                <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-2.5 text-center">
+                    <div class="text-xl sm:text-2xl font-black text-amber-600">${totalTries}</div>
+                    <div class="text-[11px] font-bold text-amber-900">總練習次數</div>
+                </div>
+                <div class="bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-2.5 text-center">
+                    <div class="text-xl sm:text-2xl font-black text-emerald-600">${indRate}%</div>
+                    <div class="text-[11px] font-bold text-emerald-900">獨立完成率</div>
+                </div>
+                <div class="bg-pink-50 border-2 border-pink-200 rounded-2xl p-2.5 text-center">
+                    <div class="text-xl sm:text-2xl font-black text-pink-600">${gameState.unlockedToys.length}/${TOY_CATALOG.length}</div>
+                    <div class="text-[11px] font-bold text-pink-900">已收集玩具</div>
+                </div>
+            </div>
+            <div class="space-y-2.5">${cardsHtml}</div>
+            <div class="pt-2 border-t border-slate-200 flex justify-end">
+                <button type="button" onclick="window.resetLearningStats()" class="btn-toy-sm bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 px-3 py-1.5 rounded-xl text-xs font-bold">🗑️ 清除學習報告記錄</button>
+            </div>
+        `;
+    };
 
     function saveGameProgress() {
         try {
             localStorage.setItem(SAVE_KEY, JSON.stringify({
                 stars: gameState.stars,
                 unlockedToys: gameState.unlockedToys,
+                sfxEnabled: gameState.sfxEnabled,
                 settings: gameState.settings,
                 voiceReadEnabled: window.voiceReadEnabled
             }));
         } catch (e) {}
     }
+    window.saveGameProgress = saveGameProgress;
 
     function loadGameProgress() {
         try {
@@ -3465,9 +3834,20 @@ function updateColorSplashFrame(dt, elapsed) {
             const data = JSON.parse(raw);
             if (typeof data.stars === 'number') gameState.stars = data.stars;
             if (Array.isArray(data.unlockedToys) && data.unlockedToys.length > 0) gameState.unlockedToys = data.unlockedToys;
+            if (typeof data.sfxEnabled === 'boolean') {
+                gameState.sfxEnabled = data.sfxEnabled;
+                if (typeof syncSfxToggleUI === 'function') syncSfxToggleUI();
+            }
             if (data.settings) Object.assign(gameState.settings, data.settings);
             if (typeof data.voiceReadEnabled === 'boolean') window.voiceReadEnabled = data.voiceReadEnabled;
+            if (gameState.settings.lowDistraction && typeof scene !== 'undefined' && scene) {
+                if (typeof environmentGroup !== 'undefined' && environmentGroup) environmentGroup.visible = false;
+                scene.background = new THREE.Color('#F1F5F9');
+                const floor = scene.getObjectByName('mainFloor');
+                if (floor) floor.material.color.set('#E2E8F0');
+            }
             if (typeof renderStarsBar === 'function') renderStarsBar();
+            if (typeof syncSettingsUI === 'function') syncSettingsUI();
         } catch (e) {}
     }
 
@@ -3495,7 +3875,7 @@ function updateColorSplashFrame(dt, elapsed) {
         window.speechSynthesis.cancel();
         const utter = new SpeechSynthesisUtterance(clean);
         utter.lang = 'zh-HK';
-        utter.rate = 0.95;
+        utter.rate = Number(gameState.settings.voiceRate) || 0.94;
         utter.pitch = 1.1;
         window.speechSynthesis.speak(utter);
     }
@@ -3506,7 +3886,7 @@ function updateColorSplashFrame(dt, elapsed) {
             const vBtn = document.createElement('button');
             vBtn.id = 'btn-voice-toggle';
             const syncLabel = () => {
-                vBtn.className = `btn-toy-sm font-black px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-2xl border-2 shadow text-xs sm:text-sm flex items-center gap-1 ${window.voiceReadEnabled ? 'bg-amber-400 text-slate-950 border-amber-500' : 'bg-slate-200 text-slate-600 border-slate-300'}`;
+                vBtn.className = `btn-toy-sm font-black px-2 py-1.5 sm:px-2.5 sm:py-1.5 rounded-2xl border-2 shadow text-xs sm:text-sm flex items-center gap-1 whitespace-nowrap ${window.voiceReadEnabled ? 'bg-amber-400 text-slate-950 border-amber-500' : 'bg-slate-200 text-slate-600 border-slate-300'}`;
                 vBtn.innerHTML = window.voiceReadEnabled ? '<span>🗣️</span><span class="hidden sm:inline">讀題：開</span>' : '<span>🔇</span><span class="hidden sm:inline">讀題：關</span>';
             };
             vBtn.onclick = () => {
@@ -3521,13 +3901,12 @@ function updateColorSplashFrame(dt, elapsed) {
             hintBtn.parentNode.insertBefore(vBtn, hintBtn);
         }
 
-        const settingsModal = document.getElementById('settings-modal');
-        const settingsCard = settingsModal ? settingsModal.firstElementChild : null;
-        if (settingsCard && !document.getElementById('btn-reset-save')) {
+        const generalTab = document.getElementById('settings-tab-general');
+        if (generalTab && !document.getElementById('btn-reset-save')) {
             const resetWrap = document.createElement('div');
             resetWrap.className = 'mt-3 pt-3 border-t border-slate-200 flex justify-end';
             resetWrap.innerHTML = `<button id="btn-reset-save" onclick="resetSavedProgress()" class="btn-toy-sm bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 px-3 py-1.5 rounded-xl text-xs font-bold">🔄 重置星星與玩具收集進度</button>`;
-            settingsCard.appendChild(resetWrap);
+            generalTab.appendChild(resetWrap);
         }
     }
 
@@ -3668,7 +4047,7 @@ function updateColorSplashFrame(dt, elapsed) {
             if (!cachedCantoneseVoice) cachedCantoneseVoice = pickBestCantoneseVoice();
             if (cachedCantoneseVoice) utter.voice = cachedCantoneseVoice;
             utter.lang = cachedCantoneseVoice ? cachedCantoneseVoice.lang : 'zh-HK';
-            utter.rate = 0.94;
+            utter.rate = Number(gameState.settings.voiceRate) || 0.94;
             utter.pitch = 1.08;
             window.speechSynthesis.speak(utter);
         }, 40);
@@ -3712,25 +4091,30 @@ function updateColorSplashFrame(dt, elapsed) {
                     speechSeqToken++;
                     window.speechSynthesis.cancel();
                 }
-                vBtn.className = `btn-toy-sm font-black px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-2xl border-2 shadow text-xs sm:text-sm flex items-center gap-1 ${window.voiceReadEnabled ? 'bg-amber-400 text-slate-950 border-amber-500' : 'bg-slate-200 text-slate-600 border-slate-300'}`;
+                vBtn.className = `btn-toy-sm font-black px-2 py-1.5 sm:px-2.5 sm:py-1.5 rounded-2xl border-2 shadow text-xs sm:text-sm flex items-center gap-1 whitespace-nowrap ${window.voiceReadEnabled ? 'bg-amber-400 text-slate-950 border-amber-500' : 'bg-slate-200 text-slate-600 border-slate-300'}`;
                 vBtn.innerHTML = window.voiceReadEnabled ? '<span>🗣️</span><span class="hidden sm:inline">讀題：開</span>' : '<span>🔇</span><span class="hidden sm:inline">讀題：關</span>';
+                if (typeof window.saveGameProgress === 'function') window.saveGameProgress();
                 if (window.voiceReadEnabled) {
                     window.speakCantoneseSmart(document.getElementById('prompt-text')?.textContent || '', true);
                 }
             };
         }
 
-        // 輕觸左下角目標數字章可隨時重讀當前題目（唔影響草地觸控穿透）
+        // 輕觸左下角目標數字章：讀題開啟時重讀題目，關閉時改為視覺提示
         const targetCard = document.getElementById('target-number-card');
         if (targetCard && !targetCard.dataset.replayBound) {
             targetCard.dataset.replayBound = 'true';
             targetCard.style.pointerEvents = 'auto';
             targetCard.style.cursor = 'pointer';
-            targetCard.title = '撳我重聽廣東話讀題';
+            targetCard.title = '撳我重聽廣東話讀題（關讀題時顯示提示）';
             targetCard.addEventListener('click', (e) => {
                 e.stopPropagation();
                 playPopSound(600);
-                window.speakCantoneseSmart(document.getElementById('prompt-text')?.textContent || '', true);
+                if (window.voiceReadEnabled) {
+                    window.speakCantoneseSmart(document.getElementById('prompt-text')?.textContent || '', true);
+                } else {
+                    triggerVisualHint(true);
+                }
             });
         }
     }
@@ -3748,7 +4132,8 @@ function updateColorSplashFrame(dt, elapsed) {
         const h = Math.max(1, window.innerHeight);
         const aspect = w / h;
 
-        const isWideCustomStage = ['treasure', 'addition', 'shapebridge', 'colorsplash'].includes(gameState.mode);
+        const isWideCustomStage = ['treasure', 'addition', 'shapebridge', 'colorsplash', 'categorysort'].includes(gameState.mode);
+        const hasCornerDpad = ['treasure', 'addition', 'shapebridge', 'colorsplash'].includes(gameState.mode);
         const refAspect = isWideCustomStage ? 1.12 : 0.92;
 
         let targetFov = baseLandscapeFov;
@@ -3763,19 +4148,18 @@ function updateColorSplashFrame(dt, elapsed) {
             camera.updateProjectionMatrix();
         }
 
-        // 直向窄手機螢幕防撞：自動收窄左下提示框並微縮右下方向盤，避免左右重疊
+        // 直向窄手機螢幕防撞：微縮右下方向盤，左下提示框尺寸由 upgradeBottomLeftPromptAndBanner 統一計算
         const dpad = document.getElementById('treasure-dpad-bar');
-        const targetBadge = document.getElementById('target-number-card');
-        const promptCard = targetBadge ? targetBadge.parentElement : null;
-        if (dpad && promptCard && promptCard.dataset.movedToCorner) {
-            if (w < 500 && isWideCustomStage) {
+        if (dpad) {
+            if (w < 500 && hasCornerDpad) {
                 dpad.style.transformOrigin = 'bottom right';
                 dpad.style.transform = 'scale(0.88)';
-                promptCard.style.maxWidth = `${Math.max(195, w - 165)}px`;
             } else {
                 dpad.style.transform = '';
-                promptCard.style.maxWidth = '';
             }
+        }
+        if (typeof window.upgradeBottomLeftPromptAndBanner === 'function') {
+            window.upgradeBottomLeftPromptAndBanner();
         }
     }
 
@@ -3821,6 +4205,7 @@ function updateColorSplashFrame(dt, elapsed) {
             typeof additionArenaGroup !== 'undefined' ? additionArenaGroup : null,
             typeof shapeBridgeGroup !== 'undefined' ? shapeBridgeGroup : null,
             typeof colorSplashGroup !== 'undefined' ? colorSplashGroup : null,
+            typeof window.categorySortGroup !== 'undefined' ? window.categorySortGroup : null,
             typeof environmentGroup !== 'undefined' ? environmentGroup : null
         ];
 
@@ -3843,7 +4228,7 @@ function updateColorSplashFrame(dt, elapsed) {
         pendingRemovedObjects.forEach(removedRoot => {
             if (!removedRoot || typeof removedRoot.traverse !== 'function') return;
             removedRoot.traverse(node => {
-                if (liveNodes.has(node)) return;
+                if (liveNodes.has(node) || (node.userData && node.userData.isPooledParticle)) return;
                 if (node.geometry && !liveGeoms.has(node.geometry.uuid)) {
                     node.geometry.dispose();
                 }
@@ -3866,7 +4251,10 @@ function updateColorSplashFrame(dt, elapsed) {
 
     function scheduleDisposal(objs) {
         for (let i = 0; i < objs.length; i++) {
-            if (objs[i]) pendingRemovedObjects.add(objs[i]);
+            const obj = objs[i];
+            if (obj && !(obj.userData && obj.userData.isPooledParticle)) {
+                pendingRemovedObjects.add(obj);
+            }
         }
         if (!disposeTimer && pendingRemovedObjects.size > 0) {
             disposeTimer = setTimeout(flushWebGLDisposalQueue, 300);
@@ -3925,11 +4313,16 @@ function updateColorSplashFrame(dt, elapsed) {
     const roundRobinQueues = { number: [], color: [], shape: [] };
 
     function persistPatch6Settings() {
+        if (typeof window.saveGameProgress === 'function') {
+            window.saveGameProgress();
+            return;
+        }
         try {
             const raw = localStorage.getItem(SAVE_KEY);
             const base = raw ? JSON.parse(raw) : {};
             base.stars = gameState.stars;
             base.unlockedToys = gameState.unlockedToys;
+            base.sfxEnabled = gameState.sfxEnabled;
             base.settings = gameState.settings;
             base.voiceReadEnabled = window.voiceReadEnabled;
             localStorage.setItem(SAVE_KEY, JSON.stringify(base));
@@ -4002,6 +4395,23 @@ function updateColorSplashFrame(dt, elapsed) {
 
     function computeCurrentFlowSteps() {
         const mode = gameState.mode;
+
+        if (mode === 'categorysort' && typeof window.catSortState !== 'undefined') {
+            const st = window.catSortState;
+            const total = st.difficulty === 'one' ? 1 : 4;
+            const doneCount = Array.isArray(st.items) ? st.items.filter(i => i.sorted).length : 0;
+            let activeIdx = 0;
+            if (st.roundDone || st.quizFinished) activeIdx = 2;
+            else if (st.draggingItem || st.selectedItem || doneCount > 0) activeIdx = 1;
+            return {
+                activeIdx,
+                steps: [
+                    { icon: '👀', label: '觀察物件', speak: '第一步，睇清楚下方嘅立體物件係乜嘢' },
+                    { icon: '🧺', label: `拖入分類區 (${Math.min(total, doneCount)}/${total})`, speak: '第二步，將物件拖入左邊或者右邊嘅分類區' },
+                    { icon: '⭐', label: '完成過關贏星', speak: '第三步，分啱晒就過關贏星星' }
+                ]
+            };
+        }
 
         if (mode === 'shapebridge' && typeof shapeBridgeState !== 'undefined') {
             const ph = shapeBridgeState.phase;
@@ -4152,23 +4562,23 @@ function updateColorSplashFrame(dt, elapsed) {
 
         // A. 1-2-3 視覺步驟流程條
         if (showFlow) {
-            html += `<div class="pointer-events-auto inline-flex items-center gap-1 sm:gap-1.5 bg-white/92 backdrop-blur-md px-2.5 py-1 rounded-full border-2 border-teal-300 shadow-md">`;
+            html += `<div class="pointer-events-auto inline-flex flex-wrap items-center justify-center gap-1 sm:gap-1.5 bg-white/92 backdrop-blur-md px-2 py-1 rounded-2xl sm:rounded-full border-2 border-teal-300 shadow-md max-w-[calc(100vw-16px)]">`;
             flowData.steps.forEach((st, idx) => {
                 const isDone = idx < flowData.activeIdx;
                 const isActive = idx === flowData.activeIdx;
                 let pillCls = 'bg-slate-100 text-slate-400 border border-slate-200';
-                let numBadge = `<span class="w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-slate-200 text-slate-500 text-[10px] sm:text-xs inline-flex items-center justify-center font-black">${idx + 1}</span>`;
+                let numBadge = `<span class="w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-slate-200 text-slate-500 text-[10px] sm:text-xs inline-flex items-center justify-center font-black flex-shrink-0">${idx + 1}</span>`;
 
                 if (isDone) {
                     pillCls = 'bg-emerald-500 text-white border border-emerald-600 shadow-sm';
-                    numBadge = `<span class="w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-white text-emerald-600 text-[10px] sm:text-xs inline-flex items-center justify-center font-black">✓</span>`;
+                    numBadge = `<span class="w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-white text-emerald-600 text-[10px] sm:text-xs inline-flex items-center justify-center font-black flex-shrink-0">✓</span>`;
                 } else if (isActive) {
-                    pillCls = 'bg-amber-400 text-slate-950 border-2 border-orange-500 shadow font-black scale-105';
-                    numBadge = `<span class="w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-orange-600 text-white text-[10px] sm:text-xs inline-flex items-center justify-center font-black">${idx + 1}</span>`;
+                    pillCls = 'bg-amber-400 text-slate-950 border-2 border-orange-500 shadow font-black';
+                    numBadge = `<span class="w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-orange-600 text-white text-[10px] sm:text-xs inline-flex items-center justify-center font-black flex-shrink-0">${idx + 1}</span>`;
                 }
 
                 const safeSpeak = st.speak.replace(/'/g, '');
-                html += `<button type="button" onclick="window.__speakFlowStep('${safeSpeak}')" class="px-2 py-0.5 rounded-full text-[11px] sm:text-xs font-extrabold inline-flex items-center gap-1 transition-all ${pillCls}" title="撳我聽步驟語音提示">${numBadge}<span>${st.icon}${st.label}</span></button>`;
+                html += `<button type="button" onclick="window.__speakFlowStep('${safeSpeak}')" class="px-1.5 sm:px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-extrabold inline-flex items-center gap-1 whitespace-nowrap transition-all ${pillCls}" title="撳我聽步驟語音提示">${numBadge}<span>${st.icon}${st.label}</span></button>`;
                 if (idx < flowData.steps.length - 1) {
                     html += `<span class="text-[10px] sm:text-xs font-black ${isDone ? 'text-emerald-500' : 'text-slate-300'}">➔</span>`;
                 }
@@ -4210,8 +4620,9 @@ function updateColorSplashFrame(dt, elapsed) {
 
     // ==================== 2. 設定面板：指定練習目標鎖定 UI ====================
     window.openTargetLockSettings = function () {
-        activeSettingsLockTab = gameState.subject || 'number';
+        activeSettingsLockTab = (gameState.subject === 'category' ? 'number' : gameState.subject) || 'number';
         toggleSettingsModal(true);
+        if (typeof window.switchSettingsTab === 'function') window.switchSettingsTab('lock', true);
         renderTargetLockPanelUI();
     };
 
@@ -4262,25 +4673,26 @@ function updateColorSplashFrame(dt, elapsed) {
     };
 
     function mountTargetLockPanelIntoSettings() {
+        const lockTab = document.getElementById('settings-tab-lock');
         const settingsModal = document.getElementById('settings-modal');
         const settingsCard = settingsModal ? settingsModal.firstElementChild : null;
-        if (!settingsCard) return;
+        if (!lockTab && !settingsCard) return;
 
         // 確保設定視窗喺 iPad 橫向或手機細螢幕可以順暢上下捲動
-        settingsCard.style.maxHeight = '88vh';
-        settingsCard.style.overflowY = 'auto';
+        if (settingsCard) {
+            settingsCard.style.maxHeight = '88vh';
+            settingsCard.style.overflowY = 'auto';
+        }
 
-        if (!document.getElementById('target-lock-settings-box')) {
-            const box = document.createElement('div');
+        const host = lockTab || settingsCard;
+        let box = document.getElementById('target-lock-settings-box');
+        if (!box) {
+            box = document.createElement('div');
             box.id = 'target-lock-settings-box';
-            box.className = 'mt-4 pt-4 border-t-2 border-slate-100 space-y-3';
-
-            const resetBtn = document.getElementById('btn-reset-save');
-            if (resetBtn && resetBtn.parentElement && resetBtn.parentElement.parentElement === settingsCard) {
-                settingsCard.insertBefore(box, resetBtn.parentElement);
-            } else {
-                settingsCard.appendChild(box);
-            }
+            box.className = 'space-y-3';
+            host.appendChild(box);
+        } else if (lockTab && box.parentElement !== lockTab) {
+            lockTab.appendChild(box);
         }
         renderTargetLockPanelUI();
     }
@@ -4358,7 +4770,7 @@ function updateColorSplashFrame(dt, elapsed) {
     const _prevToggleSettings = toggleSettingsModal;
     toggleSettingsModal = function (show) {
         if (show) {
-            activeSettingsLockTab = gameState.subject || 'number';
+            activeSettingsLockTab = (gameState.subject === 'category' ? 'number' : gameState.subject) || 'number';
             mountTargetLockPanelIntoSettings();
         }
         _prevToggleSettings(show);
@@ -4574,10 +4986,22 @@ function updateColorSplashFrame(dt, elapsed) {
             if (tier === 'free2' && focusN !== 1) {
                 if (!isSub) {
                     const p1 = Math.max(1, Math.floor(sum / 2)), p2 = sum - p1;
-                    roamList = [p1, p2, 1, sum - 1, Math.max(1, (sum + 2) % 9)].sort(() => Math.random() - 0.5);
+                    const list = [p1, p2];
+                    const pool = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].filter(n => n !== p1 && n !== p2 && n < Math.max(sum + 3, 6)).sort(() => Math.random() - 0.5);
+                    for (const cand of pool) {
+                        if (list.length >= 5) break;
+                        if (!list.includes(cand)) list.push(cand);
+                    }
+                    roamList = list.sort(() => Math.random() - 0.5);
                 } else {
-                    const p1 = sum + 2, p3 = Math.min(12, sum + 4);
-                    roamList = [p1, 2, p3, p3 - sum, sum + 1].sort(() => Math.random() - 0.5);
+                    const p1 = sum + 2;
+                    const list = [p1, 2];
+                    const pool = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].filter(n => n !== p1 && n !== 2).sort(() => Math.random() - 0.5);
+                    for (const cand of pool) {
+                        if (list.length >= 5) break;
+                        if (!list.includes(cand)) list.push(cand);
+                    }
+                    roamList = list.sort(() => Math.random() - 0.5);
                 }
             } else {
                 const ans = gameState.targetKey;
@@ -5163,22 +5587,66 @@ function updateColorSplashFrame(dt, elapsed) {
     function upgradeBottomLeftPromptAndBanner() {
         const targetBadge = document.getElementById('target-number-card');
         const promptCard = targetBadge ? targetBadge.parentElement : null;
+        const marioBar = document.getElementById('mario-controls-bar');
+        const dpad = document.getElementById('treasure-dpad-bar');
+        const banner = document.getElementById('counting-banner');
+        const catNextBar = document.getElementById('cat-sort-next-bar');
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const hasCornerDpad = ['treasure', 'addition', 'shapebridge', 'colorsplash'].includes(gameState.mode);
+        const isMobileDpadStack = hasCornerDpad && vw < 640;
+
         if (promptCard) {
-            promptCard.className = 'fixed left-2.5 sm:left-4 bottom-2.5 sm:bottom-4 z-20 pointer-events-none bg-white/92 backdrop-blur-md px-3 py-2 rounded-2xl border-2 border-sky-300 shadow-lg flex items-center gap-2.5 max-w-[calc(100vw-165px)] sm:max-w-[540px] transition-all';
+            const widthCls = (hasCornerDpad && !isMobileDpadStack)
+                ? 'max-w-[calc(100vw-215px)] sm:max-w-[520px]'
+                : 'max-w-[calc(100vw-20px)] sm:max-w-[540px]';
+            promptCard.className = `fixed left-2.5 sm:left-4 bottom-2.5 sm:bottom-4 z-20 pointer-events-none bg-white/92 backdrop-blur-md px-3 py-2 rounded-2xl border-2 border-sky-300 shadow-lg flex items-center gap-2.5 ${widthCls} transition-colors`;
+            promptCard.style.bottom = '';
+            promptCard.style.maxWidth = '';
+
+            if (gameState.mode === 'mario' && marioBar) {
+                const mRect = marioBar.getBoundingClientRect();
+                if (mRect.height > 0 && (vw < 1440 || mRect.left < 560)) {
+                    promptCard.style.bottom = `${Math.round(vh - mRect.top + 8)}px`;
+                    promptCard.style.maxWidth = 'calc(100vw - 20px)';
+                }
+            } else if (isMobileDpadStack && dpad && !dpad.classList.contains('hidden')) {
+                const dRect = dpad.getBoundingClientRect();
+                const dpadOffset = dRect.height > 0 ? Math.round(vh - dRect.top + 8) : 124;
+                promptCard.style.bottom = `${dpadOffset}px`;
+                promptCard.style.maxWidth = 'calc(100vw - 20px)';
+            } else if (hasCornerDpad && dpad && !dpad.classList.contains('hidden')) {
+                const dRect = dpad.getBoundingClientRect();
+                if (dRect.width > 0 && dRect.left > 0) {
+                    const avail = Math.floor(dRect.left - 24);
+                    if (avail > 180) promptCard.style.maxWidth = `${Math.min(520, avail)}px`;
+                }
+            }
         }
         const mainPrompt = document.getElementById('prompt-text');
         if (mainPrompt) {
             mainPrompt.className = 'text-xs sm:text-sm font-black text-slate-800 leading-snug text-left';
         }
 
-        const banner = document.getElementById('counting-banner');
-        if (banner && promptCard) {
+        if (promptCard) {
             const pRect = promptCard.getBoundingClientRect();
             if (pRect.height > 0) {
-                banner.style.bottom = `${Math.round(window.innerHeight - pRect.top + 8)}px`;
+                const abovePromptPx = Math.round(vh - pRect.top + 8);
+                if (banner) {
+                    banner.style.bottom = `${abovePromptPx}px`;
+                    banner.style.maxWidth = isMobileDpadStack ? 'calc(100vw - 20px)' : '';
+                }
+                if (catNextBar) {
+                    if (vw < 640) {
+                        catNextBar.style.bottom = `${abovePromptPx}px`;
+                    } else {
+                        catNextBar.style.bottom = '';
+                    }
+                }
             }
         }
     }
+    window.upgradeBottomLeftPromptAndBanner = upgradeBottomLeftPromptAndBanner;
 
     window.updateShapeBridgeBanner = updateShapeBridgeBanner = function () {
         const banner = document.getElementById('counting-banner');
@@ -5265,7 +5733,13 @@ function updateColorSplashFrame(dt, elapsed) {
     const _prevSetPrompt7 = setPromptUI;
     setPromptUI = function (mainText, subText) {
         _prevSetPrompt7(mainText, subText);
-        requestAnimationFrame(upgradeBottomLeftPromptAndBanner);
+        upgradeBottomLeftPromptAndBanner();
+    };
+
+    const _prevSwitchMode7 = switchMode;
+    switchMode = function (newMode) {
+        _prevSwitchMode7(newMode);
+        upgradeBottomLeftPromptAndBanner();
     };
 
     // ==================== 5. 渲染前校正：墊高蘑菇台小兵與最佳化鏡頭視角 ====================

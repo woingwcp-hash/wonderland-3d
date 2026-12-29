@@ -168,6 +168,17 @@ function updateCameraForAspect() {
             camera.position.set(0, 13.8, 9.6);
             camera.lookAt(0, 0.2, -0.4);
         }
+    } else if (gameState && gameState.mode === 'mario') {
+        if (aspect < 0.75) {
+            camera.position.set(0, 6.2, 16.8);
+            camera.lookAt(0, 1.3, 0);
+        } else if (aspect < 1.15) {
+            camera.position.set(0, 5.6, 15.4);
+            camera.lookAt(0, 2.2, 0);
+        } else {
+            camera.position.set(0, 5.1, 13.4);
+            camera.lookAt(0, 2.1, 0);
+        }
     } else {
         if (aspect < 0.75) {
             camera.position.set(0, 6.2, 16.8);
@@ -496,6 +507,9 @@ function updateTrainSignTexture(targetKey) {
         ctx.fillText(String(meta.key), 128, 136);
     }
 
+    if (trainAnimState.signMesh.material.map && typeof trainAnimState.signMesh.material.map.dispose === 'function') {
+        trainAnimState.signMesh.material.map.dispose();
+    }
     const tex = new THREE.CanvasTexture(canvas);
     trainAnimState.signMesh.material.map = tex;
     trainAnimState.signMesh.material.needsUpdate = true;
@@ -581,7 +595,7 @@ function build3DMarioStage() {
     marioStageGroup.add(goalGroup);
 
     const skyBoard = new THREE.Group();
-    skyBoard.position.set(0, 4.95, -0.6);
+    skyBoard.position.set(0, 4.65, -0.6);
     const boardFrame = new THREE.Mesh(
         new THREE.BoxGeometry(3.4, 1.35, 0.2),
         new THREE.MeshStandardMaterial({ color: 0xFFCA3A, roughness: 0.3 })
@@ -1838,13 +1852,16 @@ function updateMarioMissionSign(targetKey) {
         ctx.fillText(meta.title, 340, 94);
     } else {
         const num = meta.key;
+        const isDouble = Number(num) >= 10;
         ctx.fillStyle = meta.hex;
-        ctx.font = '900 108px "Fredoka", "Noto Sans TC", sans-serif';
-        ctx.fillText(String(num), 235, 78);
+        ctx.font = isDouble
+            ? '900 92px "Fredoka", "Noto Sans TC", sans-serif'
+            : '900 108px "Fredoka", "Noto Sans TC", sans-serif';
+        ctx.fillText(String(num), isDouble ? 232 : 235, 78);
 
         ctx.fillStyle = '#475569';
         ctx.font = '900 44px "Noto Sans TC", sans-serif';
-        ctx.fillText(`(${NUMBER_WORDS_HK[num]})`, 365, 78);
+        ctx.fillText(`(${NUMBER_WORDS_HK[num]})`, isDouble ? 378 : 365, 78);
 
         ctx.fillStyle = '#F59E0B';
         const dotR = 11;
@@ -1857,6 +1874,9 @@ function updateMarioMissionSign(targetKey) {
         }
     }
 
+    if (marioHero.missionSignMesh.material.map && typeof marioHero.missionSignMesh.material.map.dispose === 'function') {
+        marioHero.missionSignMesh.material.map.dispose();
+    }
     const tex = new THREE.CanvasTexture(canvas);
     marioHero.missionSignMesh.material.map = tex;
     marioHero.missionSignMesh.material.needsUpdate = true;
@@ -2289,11 +2309,28 @@ function createSingleCounting3DItem(index, total, x, z, isCoin = false, itemKey 
     });
 }
 
+let _sharedStarParticleGeo = null;
+const _starParticleMats = new Map();
+const MAX_ACTIVE_PARTICLES = 90;
+
 function emitStarParticles(originPos) {
+    if (!_sharedStarParticleGeo) {
+        _sharedStarParticleGeo = new THREE.OctahedronGeometry(0.18, 0);
+    }
     const colors = [0xFFCA3A, 0xFF595E, 0x8AC926, 0x00BBF9, 0xF15BB5];
     for (let i = 0; i < 18; i++) {
-        const mat = new THREE.MeshBasicMaterial({ color: colors[i % colors.length] });
-        const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), mat);
+        if (activeParticles.length >= MAX_ACTIVE_PARTICLES) {
+            const oldest = activeParticles.shift();
+            if (oldest && oldest.mesh) particlesGroup.remove(oldest.mesh);
+        }
+        const hex = colors[i % colors.length];
+        let mat = _starParticleMats.get(hex);
+        if (!mat) {
+            mat = new THREE.MeshBasicMaterial({ color: hex });
+            _starParticleMats.set(hex, mat);
+        }
+        const mesh = new THREE.Mesh(_sharedStarParticleGeo, mat);
+        mesh.userData.isPooledParticle = true;
         mesh.position.copy(originPos);
         mesh.position.z += 0.6;
         particlesGroup.add(mesh);
@@ -2671,10 +2708,25 @@ function updateSculptureSign(sculp, tier, hideMemory) {
     sculp.signTex.needsUpdate = true;
 }
 
+let _sharedSplashParticleGeo = null;
+const _splashParticleMats = new Map();
+
 function emitColorSplashParticles(originPos, numHex) {
+    if (!_sharedSplashParticleGeo) {
+        _sharedSplashParticleGeo = new THREE.SphereGeometry(0.19, 10, 10);
+    }
+    let mat = _splashParticleMats.get(numHex);
+    if (!mat) {
+        mat = new THREE.MeshStandardMaterial({ color: numHex, roughness: 0.15, emissive: numHex, emissiveIntensity: 0.45 });
+        _splashParticleMats.set(numHex, mat);
+    }
     for (let i = 0; i < 22; i++) {
-        const mat = new THREE.MeshStandardMaterial({ color: numHex, roughness: 0.15, emissive: numHex, emissiveIntensity: 0.45 });
-        const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.19, 10, 10), mat);
+        if (activeParticles.length >= MAX_ACTIVE_PARTICLES) {
+            const oldest = activeParticles.shift();
+            if (oldest && oldest.mesh) particlesGroup.remove(oldest.mesh);
+        }
+        const mesh = new THREE.Mesh(_sharedSplashParticleGeo, mat);
+        mesh.userData.isPooledParticle = true;
         mesh.position.copy(originPos);
         particlesGroup.add(mesh);
         const angle = Math.random() * Math.PI * 2;

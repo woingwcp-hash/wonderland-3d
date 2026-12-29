@@ -66,3 +66,26 @@
             font-family: 'Fredoka', 'Noto Sans TC', sans-serif;
             text-shadow: 0 2px 4px rgba(0,0,0,0.25);
         }
+        /* Smooth touch ergonomics on iPad & phones */
+        button {
+            touch-action: manipulation;
+        }
+        #canvas-container,
+        #canvas-container canvas,
+        #treasure-dpad-bar,
+        #treasure-dpad-bar button,
+        #mario-controls-bar button {
+            touch-action: none;
+        }
+        .modal-scroll {
+            -webkit-overflow-scrolling: touch;
+        }
+        @keyframes toy-pop {
+            0% { transform: scale(1); }
+            35% { transform: scale(1.18) rotate(-4deg); }
+            70% { transform: scale(1.1) rotate(3deg); }
+            100% { transform: scale(1) rotate(0deg); }
+        }
+        .animate-toy-pop {
+            animation: toy-pop 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }

@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>數字奇幻樂園 - 幼兒3D認讀數字遊戲</title>
+    <title>幼兒 3D 認知奇幻樂園 - 數字・顏色・形狀・分類互動遊戲</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%A1%3C/text%3E%3C/svg%3E">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Three.js r128 -->
@@ -25,10 +26,10 @@
     <div id="counting-labels-container" class="pointer-events-none absolute inset-0 z-10 overflow-hidden"></div>
 
     <!-- ==================== NEW: TWO-STEP INTERACTIVE LOBBY OVERLAY ==================== -->
-    <div id="lobby-overlay" class="fixed inset-0 z-30 flex items-center justify-center p-4 sm:p-6 bg-sky-950/35 backdrop-blur-md transition-opacity duration-300">
+    <div id="lobby-overlay" class="fixed inset-0 z-30 flex items-start sm:items-center justify-center pt-[96px] pb-4 px-3 sm:pt-16 sm:pb-6 sm:px-6 bg-sky-950/35 backdrop-blur-md transition-opacity duration-300">
         
-        <!-- STEP 1: Choose Cognitive Subject (數字 / 顏色 / 形狀) -->
-        <div id="lobby-step-subject" class="w-full max-w-4xl bg-white/95 backdrop-blur-xl rounded-[36px] p-6 sm:p-9 border-4 border-sky-200 shadow-2xl text-center">
+        <!-- STEP 1: Choose Cognitive Subject (數字 / 顏色 / 形狀 / 分類) -->
+        <div id="lobby-step-subject" class="w-full max-w-5xl max-h-full overflow-y-auto modal-scroll bg-white/95 backdrop-blur-xl rounded-[36px] p-6 sm:p-9 border-4 border-sky-200 shadow-2xl text-center">
             <div class="inline-flex items-center gap-2 bg-sky-100 text-sky-700 font-black px-4 py-1.5 rounded-full text-xs sm:text-sm mb-3">
                 <span>🎡 歡迎來到 3D 互動學習世界</span>
             </div>
@@ -39,15 +40,15 @@
                 請選擇今日想挑戰嘅學習主題：
             </p>
 
-            <!-- 3 Big Subject Toy Cards -->
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
+            <!-- 4 Big Subject Toy Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
                 <!-- Card 1: Numbers -->
-                <button onclick="selectSubjectFromLobby('number')" class="btn-toy group relative bg-gradient-to-b from-amber-300 via-amber-400 to-orange-400 hover:from-amber-200 hover:to-orange-300 p-6 sm:p-7 rounded-[28px] border-4 border-white text-left flex sm:flex-col items-center sm:items-center justify-between sm:justify-center gap-4 text-amber-950">
-                    <div class="w-20 h-20 sm:w-28 sm:h-28 rounded-3xl bg-white/90 shadow-inner flex items-center justify-center text-5xl sm:text-6xl group-hover:scale-110 transition-transform">
+                <button onclick="selectSubjectFromLobby('number')" class="btn-toy group relative bg-gradient-to-b from-amber-300 via-amber-400 to-orange-400 hover:from-amber-200 hover:to-orange-300 p-5 sm:p-6 rounded-[28px] border-4 border-white text-left flex sm:flex-col items-center sm:items-center justify-between sm:justify-center gap-4 text-amber-950">
+                    <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl bg-white/90 shadow-inner flex items-center justify-center text-5xl group-hover:scale-110 transition-transform flex-shrink-0">
                         🔢
                     </div>
                     <div class="flex-1 sm:text-center">
-                        <div class="text-2xl sm:text-3xl font-black tracking-wide">數字樂園</div>
+                        <div class="text-2xl sm:text-2xl font-black tracking-wide">數字樂園</div>
                         <p class="text-xs sm:text-sm font-bold text-amber-900/80 mt-1">
                             認讀數字 1 - 10 與數量點數
                         </p>
@@ -59,12 +60,12 @@
                 </button>
 
                 <!-- Card 2: Colors -->
-                <button onclick="selectSubjectFromLobby('color')" class="btn-toy group relative bg-gradient-to-b from-pink-400 via-rose-400 to-red-400 hover:from-pink-300 hover:to-red-300 p-6 sm:p-7 rounded-[28px] border-4 border-white text-left flex sm:flex-col items-center sm:items-center justify-between sm:justify-center gap-4 text-white">
-                    <div class="w-20 h-20 sm:w-28 sm:h-28 rounded-3xl bg-white/90 shadow-inner flex items-center justify-center text-5xl sm:text-6xl group-hover:scale-110 transition-transform">
+                <button onclick="selectSubjectFromLobby('color')" class="btn-toy group relative bg-gradient-to-b from-pink-400 via-rose-400 to-red-400 hover:from-pink-300 hover:to-red-300 p-5 sm:p-6 rounded-[28px] border-4 border-white text-left flex sm:flex-col items-center sm:items-center justify-between sm:justify-center gap-4 text-white">
+                    <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl bg-white/90 shadow-inner flex items-center justify-center text-5xl group-hover:scale-110 transition-transform flex-shrink-0">
                         🎨
                     </div>
                     <div class="flex-1 sm:text-center">
-                        <div class="text-2xl sm:text-3xl font-black tracking-wide">顏色樂園</div>
+                        <div class="text-2xl sm:text-2xl font-black tracking-wide">顏色樂園</div>
                         <p class="text-xs sm:text-sm font-bold text-white/90 mt-1">
                             認識紅、黃、藍、綠、橙、紫
                         </p>
@@ -76,12 +77,12 @@
                 </button>
 
                 <!-- Card 3: Shapes -->
-                <button onclick="selectSubjectFromLobby('shape')" class="btn-toy group relative bg-gradient-to-b from-sky-400 via-cyan-400 to-teal-400 hover:from-sky-300 hover:to-teal-300 p-6 sm:p-7 rounded-[28px] border-4 border-white text-left flex sm:flex-col items-center sm:items-center justify-between sm:justify-center gap-4 text-white">
-                    <div class="w-20 h-20 sm:w-28 sm:h-28 rounded-3xl bg-white/90 shadow-inner flex items-center justify-center text-5xl sm:text-6xl group-hover:scale-110 transition-transform">
+                <button onclick="selectSubjectFromLobby('shape')" class="btn-toy group relative bg-gradient-to-b from-sky-400 via-cyan-400 to-teal-400 hover:from-sky-300 hover:to-teal-300 p-5 sm:p-6 rounded-[28px] border-4 border-white text-left flex sm:flex-col items-center sm:items-center justify-between sm:justify-center gap-4 text-white">
+                    <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl bg-white/90 shadow-inner flex items-center justify-center text-5xl group-hover:scale-110 transition-transform flex-shrink-0">
                         🔺
                     </div>
                     <div class="flex-1 sm:text-center">
-                        <div class="text-2xl sm:text-3xl font-black tracking-wide">形狀樂園</div>
+                        <div class="text-2xl sm:text-2xl font-black tracking-wide">形狀樂園</div>
                         <p class="text-xs sm:text-sm font-bold text-white/90 mt-1">
                             圓形、正方形、三角形、星形等
                         </p>
@@ -91,11 +92,28 @@
                         </div>
                     </div>
                 </button>
+
+                <!-- Card 4: Categories -->
+                <button id="lobby-subj-category" type="button" onclick="selectSubjectFromLobby('category')" class="btn-toy group relative bg-gradient-to-b from-emerald-400 via-teal-400 to-green-500 hover:from-emerald-300 hover:to-green-400 p-5 sm:p-6 rounded-[28px] border-4 border-white text-left flex sm:flex-col items-center sm:items-center justify-between sm:justify-center gap-4 text-white">
+                    <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl bg-white/90 shadow-inner flex items-center justify-center text-5xl group-hover:scale-110 transition-transform flex-shrink-0">
+                        🧺
+                    </div>
+                    <div class="flex-1 sm:text-center">
+                        <div class="text-2xl sm:text-2xl font-black tracking-wide">分類樂園</div>
+                        <p class="text-xs sm:text-sm font-bold text-white/90 mt-1">
+                            水果、交通、動物、日常用品
+                        </p>
+                        <div class="mt-3 inline-flex items-center gap-1.5 bg-white/95 text-emerald-700 font-black text-xs sm:text-sm px-3.5 py-1 rounded-full shadow-sm">
+                            <span>進入揀遊戲</span>
+                            <i class="fa-solid fa-circle-arrow-right"></i>
+                        </div>
+                    </div>
+                </button>
             </div>
         </div>
 
-        <!-- STEP 2: Choose Game Mode (扭蛋尋寶 / 認知小火車 / 自由探索 / 認知大冒險) -->
-        <div id="lobby-step-mode" class="w-full max-w-4xl bg-white/95 backdrop-blur-xl rounded-[36px] p-6 sm:p-8 border-4 border-amber-200 shadow-2xl hidden">
+        <!-- STEP 2: Choose Game Mode (扭蛋尋寶 / 認知小火車 / 自由探索 / 認知大冒險 / 分類主題) -->
+        <div id="lobby-step-mode" class="w-full max-w-4xl max-h-full overflow-y-auto modal-scroll bg-white/95 backdrop-blur-xl rounded-[36px] p-6 sm:p-8 border-4 border-amber-200 shadow-2xl hidden">
             <!-- Header with Back Button -->
             <div class="flex flex-wrap items-center justify-between gap-3 border-b-2 border-slate-100 pb-4 mb-6">
                 <button onclick="openLobby('subject')" class="btn-toy-sm flex items-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-black px-4 py-2.5 rounded-2xl border-2 border-slate-200 text-sm sm:text-base">
@@ -119,7 +137,7 @@
             <!-- 4 Big Game Mode Cards -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
                 <!-- Game 1: Gachapon -->
-                <button onclick="startGameFromLobby('gacha')" class="btn-toy group bg-gradient-to-r from-amber-50 to-orange-50 hover:from-amber-100 hover:to-orange-100 p-5 rounded-3xl border-4 border-amber-300 flex items-center gap-4 text-left">
+                <button onclick="startGameFromLobby('gacha')" class="lobby-standard-mode-card btn-toy group bg-gradient-to-r from-amber-50 to-orange-50 hover:from-amber-100 hover:to-orange-100 p-5 rounded-3xl border-4 border-amber-300 flex items-center gap-4 text-left">
                     <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-amber-400 text-white flex items-center justify-center text-4xl sm:text-5xl shadow-md group-hover:scale-110 transition-transform flex-shrink-0">
                         🔮
                     </div>
@@ -135,7 +153,7 @@
                 </button>
 
                 <!-- Game 2: Train -->
-                <button onclick="startGameFromLobby('train')" class="btn-toy group bg-gradient-to-r from-sky-50 to-blue-50 hover:from-sky-100 hover:to-blue-100 p-5 rounded-3xl border-4 border-sky-300 flex items-center gap-4 text-left">
+                <button onclick="startGameFromLobby('train')" class="lobby-standard-mode-card btn-toy group bg-gradient-to-r from-sky-50 to-blue-50 hover:from-sky-100 hover:to-blue-100 p-5 rounded-3xl border-4 border-sky-300 flex items-center gap-4 text-left">
                     <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-sky-500 text-white flex items-center justify-center text-4xl sm:text-5xl shadow-md group-hover:scale-110 transition-transform flex-shrink-0">
                         🚂
                     </div>
@@ -151,7 +169,7 @@
                 </button>
 
                 <!-- Game 3: Mario Adventure -->
-                <button onclick="startGameFromLobby('mario')" class="btn-toy group bg-gradient-to-r from-red-50 to-rose-50 hover:from-red-100 hover:to-rose-100 p-5 rounded-3xl border-4 border-red-300 flex items-center gap-4 text-left">
+                <button onclick="startGameFromLobby('mario')" class="lobby-standard-mode-card btn-toy group bg-gradient-to-r from-red-50 to-rose-50 hover:from-red-100 hover:to-rose-100 p-5 rounded-3xl border-4 border-red-300 flex items-center gap-4 text-left">
                     <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-red-500 text-white flex items-center justify-center text-4xl sm:text-5xl shadow-md group-hover:scale-110 transition-transform flex-shrink-0">
                         🍄
                     </div>
@@ -167,7 +185,7 @@
                 </button>
 
                 <!-- Game 4: Free Explore -->
-                <button onclick="startGameFromLobby('explore')" class="btn-toy group bg-gradient-to-r from-emerald-50 to-teal-50 hover:from-emerald-100 hover:to-teal-100 p-5 rounded-3xl border-4 border-emerald-300 flex items-center gap-4 text-left">
+                <button onclick="startGameFromLobby('explore')" class="lobby-standard-mode-card btn-toy group bg-gradient-to-r from-emerald-50 to-teal-50 hover:from-emerald-100 hover:to-teal-100 p-5 rounded-3xl border-4 border-emerald-300 flex items-center gap-4 text-left">
                     <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-emerald-500 text-white flex items-center justify-center text-4xl sm:text-5xl shadow-md group-hover:scale-110 transition-transform flex-shrink-0">
                         🎨
                     </div>
@@ -182,84 +200,87 @@
                     </div>
                 </button>
 
-                <!-- Game 5: Treasure Island Hero (Exclusive to Number Subject 數字樂園限定) -->
+                <!-- Game 5: Maze Rescue Parade (Exclusive to Number Subject 數字樂園限定) -->
                 <button id="lobby-card-treasure" onclick="startGameFromLobby('treasure')" class="btn-toy group sm:col-span-2 bg-gradient-to-r from-amber-100 via-yellow-50 to-orange-100 hover:from-amber-200 hover:to-orange-200 p-5 rounded-3xl border-4 border-amber-400 items-center gap-4 text-left shadow-lg flex">
                     <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 text-white flex items-center justify-center text-4xl sm:text-5xl shadow-md group-hover:scale-110 transition-transform flex-shrink-0">
                         🗺️
                     </div>
                     <div class="flex-1">
                         <div class="flex flex-wrap items-center justify-between gap-2">
-                            <span class="text-lg sm:text-2xl font-black text-slate-800">尋寶小英雄（3D 自由行路尋寶）</span>
-                            <span class="text-xs font-black bg-gradient-to-r from-amber-500 to-orange-500 text-white px-3 py-1 rounded-full shadow-sm">🔢 數字樂園限定新玩法</span>
+                            <span class="text-lg sm:text-2xl font-black text-slate-800">迷宮救兵大巡遊（3D 數序迷宮）</span>
+                            <span class="text-xs font-black bg-gradient-to-r from-amber-500 to-orange-500 text-white px-3 py-1 rounded-full shadow-sm">🔢 數字樂園限定玩法</span>
                         </div>
                         <p class="text-xs sm:text-sm font-bold text-slate-600 mt-1">
-                            用十字方向掣（上下左右）控制馬利奧小英雄喺 3D 尋寶島自由探索，或者直接撳寶箱去打開目標數字寶物！
+                            喺 3D 迷宮按順序救齊數字小隊排隊巡遊，帶隊衝入皇冠城堡！支援順數、倒數、填空同單雙跳數！
                         </p>
                     </div>
                 </button>
             </div>
+
+            <!-- Category Sorting Presets Container (Shown when subject === 'category') -->
+            <div id="lobby-category-presets-wrap" class="hidden space-y-4"></div>
         </div>
     </div>
 
     <!-- Top Navigation & Status Bar -->
-    <header class="relative z-40 flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:px-6 sm:py-3 pointer-events-none">
+    <header class="relative z-40 flex flex-wrap items-center justify-between gap-1.5 px-2.5 py-2 sm:px-4 sm:py-2.5 pointer-events-none">
         <!-- Left: Home Button, Change Game Button & Current Status Pill -->
-        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 pointer-events-auto">
+        <div class="flex flex-wrap items-center gap-1.5 pointer-events-auto">
             <!-- Back to Subject Lobby Button -->
-            <button onclick="openLobby('subject')" class="btn-toy-sm flex items-center gap-1.5 px-3 py-2 sm:px-4 sm:py-2 rounded-2xl font-black text-xs sm:text-sm border-2 border-amber-300 bg-amber-400 hover:bg-amber-300 text-amber-950">
-                <i class="fa-solid fa-house text-sm sm:text-base"></i>
+            <button onclick="openLobby('subject')" class="btn-toy-sm flex items-center gap-1 px-2.5 py-1.5 sm:px-3 sm:py-1.5 rounded-2xl font-black text-xs sm:text-sm border-2 border-amber-300 bg-amber-400 hover:bg-amber-300 text-amber-950 whitespace-nowrap">
+                <i class="fa-solid fa-house text-xs sm:text-sm"></i>
                 <span>返回大廳</span>
             </button>
 
             <!-- Switch Game Mode within current Subject -->
-            <button id="btn-change-mode" onclick="openLobby('mode')" class="btn-toy-sm flex items-center gap-1.5 px-3 py-2 sm:px-4 sm:py-2 rounded-2xl font-black text-xs sm:text-sm border-2 border-sky-200 bg-white/95 hover:bg-sky-50 text-sky-800">
-                <i class="fa-solid fa-gamepad text-sm sm:text-base text-sky-500"></i>
+            <button id="btn-change-mode" onclick="openLobby('mode')" class="btn-toy-sm flex items-center gap-1 px-2.5 py-1.5 sm:px-3 sm:py-1.5 rounded-2xl font-black text-xs sm:text-sm border-2 border-sky-200 bg-white/95 hover:bg-sky-50 text-sky-800 whitespace-nowrap">
+                <i class="fa-solid fa-gamepad text-xs sm:text-sm text-sky-500"></i>
                 <span>換遊戲</span>
             </button>
 
             <!-- Current Subject & Mode Status Badge -->
-            <div id="top-current-status" class="hidden md:flex items-center gap-2 bg-indigo-950/80 backdrop-blur-md text-white px-3.5 py-1.5 rounded-2xl border-2 border-indigo-300/80 text-xs sm:text-sm font-bold shadow-sm">
-                <span id="status-subj-badge" class="bg-amber-400 text-amber-950 px-2 py-0.5 rounded-lg font-black">🔢 數字</span>
+            <div id="top-current-status" class="hidden md:flex items-center gap-1.5 bg-indigo-950/80 backdrop-blur-md text-white px-2.5 py-1 rounded-2xl border-2 border-indigo-300/80 text-xs font-bold shadow-sm whitespace-nowrap">
+                <span id="status-subj-badge" class="bg-amber-400 text-amber-950 px-1.5 py-0.5 rounded-lg font-black">🔢 數字</span>
                 <span>・</span>
-                <span id="status-mode-badge">🗺️ 尋寶小英雄</span>
+                <span id="status-mode-badge">🔮 扭蛋尋寶</span>
             </div>
         </div>
 
         <!-- Right: Star Progress, Sound Toggle, Toy Cabinet & Teacher Settings -->
-        <div class="flex items-center gap-1.5 sm:gap-2 pointer-events-auto ml-auto">
+        <div class="flex flex-wrap items-center justify-end gap-1 sm:gap-1.5 pointer-events-auto ml-auto">
             <!-- Mario Stage Badge (Shown in Mario Adventure Mode) -->
-            <div id="mario-stage-badge" class="hidden items-center gap-1.5 bg-red-500 text-white font-black px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-2xl border-2 border-yellow-300 shadow-sm text-xs sm:text-sm">
+            <div id="mario-stage-badge" class="hidden items-center gap-1 bg-red-500 text-white font-black px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-2xl border-2 border-yellow-300 shadow-sm text-xs whitespace-nowrap">
                 <span>🏰 關卡</span>
-                <span id="mario-stage-text" class="bg-white text-red-600 px-2 py-0.5 rounded-lg font-black">1-1</span>
+                <span id="mario-stage-text" class="bg-white text-red-600 px-1.5 py-0.5 rounded-lg font-black">1-1</span>
             </div>
 
             <!-- 5-Star Progress Bar -->
-            <div class="flex items-center gap-1 bg-white/90 backdrop-blur-md px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-2xl border-2 border-yellow-300 shadow-sm" title="集齊5粒星可抽3D玩具獎印！">
-                <div id="stars-bar" class="flex items-center gap-1 text-base sm:text-xl"><i class="fa-solid fa-star text-amber-400 drop-shadow star-earned"></i><i class="fa-solid fa-star text-amber-400 drop-shadow star-earned"></i><i class="fa-solid fa-star text-slate-200"></i><i class="fa-solid fa-star text-slate-200"></i><i class="fa-solid fa-star text-slate-200"></i></div>
+            <div class="flex items-center gap-0.5 bg-white/90 backdrop-blur-md px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-2xl border-2 border-yellow-300 shadow-sm" title="集齊5粒星可抽3D玩具獎印！">
+                <div id="stars-bar" class="flex items-center gap-0.5 text-sm sm:text-base"></div>
             </div>
 
-            <!-- Sound Effects Mute/Unmute Toggle (No TTS Voice) -->
-            <button id="btn-sfx-toggle" onclick="toggleSfx()" class="btn-toy-sm flex items-center gap-1 bg-sky-500 hover:bg-sky-400 text-white font-bold px-2.5 py-2 sm:px-3.5 sm:py-2.5 rounded-2xl border-2 border-sky-300 text-xs sm:text-sm" title="開關遊戲音樂特效（已關閉語音朗讀）">
-                <i id="sfx-icon" class="fa-solid fa-music text-sm sm:text-base"></i>
+            <!-- Sound Effects Mute/Unmute Toggle -->
+            <button id="btn-sfx-toggle" onclick="toggleSfx()" class="btn-toy-sm flex items-center gap-1 bg-sky-500 hover:bg-sky-400 text-white font-bold px-2 py-1.5 sm:px-2.5 sm:py-1.5 rounded-2xl border-2 border-sky-300 text-xs sm:text-sm whitespace-nowrap" title="開關遊戲音樂特效">
+                <i id="sfx-icon" class="fa-solid fa-music text-xs sm:text-sm"></i>
                 <span id="sfx-label" class="hidden md:inline">音效：開</span>
             </button>
 
             <!-- My Toy Box Button -->
-            <button onclick="toggleToyModal(true)" class="btn-toy-sm flex items-center gap-1.5 bg-pink-500 hover:bg-pink-400 text-white font-bold px-3 py-2 sm:px-4 sm:py-2.5 rounded-2xl border-2 border-pink-300 text-sm sm:text-base">
-                <span class="text-base sm:text-lg">🏆</span>
+            <button onclick="toggleToyModal(true)" class="btn-toy-sm flex items-center gap-1 bg-pink-500 hover:bg-pink-400 text-white font-bold px-2 py-1.5 sm:px-2.5 sm:py-1.5 rounded-2xl border-2 border-pink-300 text-xs sm:text-sm whitespace-nowrap">
+                <span class="text-sm sm:text-base">🏆</span>
                 <span class="hidden md:inline">玩具櫃</span>
-                <span id="toy-count-badge" class="bg-white text-pink-600 px-2 py-0.5 rounded-full text-xs font-black">1</span>
+                <span id="toy-count-badge" class="bg-white text-pink-600 px-1.5 py-0.5 rounded-full text-[11px] font-black">1</span>
             </button>
 
             <!-- Visual Prompt Trigger Button (Teacher Assist) -->
-            <button id="btn-visual-hint" onclick="triggerVisualHint(true)" class="btn-toy-sm flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-400 text-white font-bold px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-2xl border-2 border-emerald-300 text-sm sm:text-base" title="立即放大發光提示正確數字" style="display: flex;">
-                <span class="text-base sm:text-lg">💡</span>
+            <button id="btn-visual-hint" onclick="triggerVisualHint(true)" class="btn-toy-sm flex items-center gap-1 bg-emerald-500 hover:bg-emerald-400 text-white font-bold px-2 py-1.5 sm:px-2.5 sm:py-1.5 rounded-2xl border-2 border-emerald-300 text-xs sm:text-sm whitespace-nowrap" title="立即放大發光提示正確數字" style="display: flex;">
+                <span class="text-sm sm:text-base">💡</span>
                 <span class="hidden sm:inline">提示</span>
             </button>
 
             <!-- Teacher / Parent Settings Button -->
-            <button onclick="toggleSettingsModal(true)" class="btn-toy-sm flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-2xl border-2 border-indigo-400 text-sm sm:text-base" title="教學調適設定">
-                <i class="fa-solid fa-sliders text-base sm:text-lg"></i>
+            <button onclick="toggleSettingsModal(true)" class="btn-toy-sm flex items-center gap-1 bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-2 py-1.5 sm:px-2.5 sm:py-1.5 rounded-2xl border-2 border-indigo-400 text-xs sm:text-sm whitespace-nowrap" title="教學調適設定">
+                <i class="fa-solid fa-sliders text-xs sm:text-sm"></i>
                 <span class="hidden lg:inline">教學設定</span>
             </button>
 
@@ -277,7 +298,7 @@
                 <span id="counting-emoji" class="text-3xl sm:text-4xl animate-bounce">💎</span>
                 <div class="flex flex-col">
                     <span class="text-xs font-bold text-slate-400 tracking-wider">一齊數數看（數與量結合）</span>
-                    <div id="counting-dots" class="flex items-center gap-1.5 mt-0.5 text-xl sm:text-2xl font-black text-orange-500"><span class="inline-flex items-center justify-center bg-orange-100 text-orange-600 px-2.5 py-0.5 rounded-xl text-base sm:text-xl font-black star-earned">1</span><span class="inline-flex items-center justify-center bg-orange-100 text-orange-600 px-2.5 py-0.5 rounded-xl text-base sm:text-xl font-black star-earned">2</span><span class="inline-flex items-center justify-center bg-orange-100 text-orange-600 px-2.5 py-0.5 rounded-xl text-base sm:text-xl font-black star-earned">3</span></div>
+                    <div id="counting-dots" class="flex items-center gap-1.5 mt-0.5 text-xl sm:text-2xl font-black text-orange-500"></div>
                 </div>
             </div>
         </div>
@@ -300,44 +321,44 @@
             </button>
         </div>
 
-        <!-- NEW: Treasure Island 4-Way D-Pad Controller (Only visible in Treasure Hero Mode) -->
-        <div id="treasure-dpad-bar" class="pointer-events-auto items-center justify-center gap-3 sm:gap-5 bg-slate-900/85 backdrop-blur-md px-4 py-2.5 sm:px-6 sm:py-3 rounded-3xl border-2 border-amber-400 shadow-2xl flex">
+        <!-- NEW: Treasure Island 4-Way D-Pad Controller (Only visible in custom 3D arena modes) -->
+        <div id="treasure-dpad-bar" class="pointer-events-auto items-center justify-center gap-3 sm:gap-5 bg-slate-900/85 backdrop-blur-md px-4 py-2.5 sm:px-6 sm:py-3 rounded-3xl border-2 border-amber-400 shadow-2xl hidden">
             <div class="hidden sm:flex flex-col text-left pr-2 border-r border-slate-700">
                 <span class="text-xs font-black text-amber-300">🗺️ 尋寶方向盤</span>
-                <span class="text-[11px] font-bold text-slate-300">按住方向掣行去數字寶箱<br>或直接用手指撳 3D 寶箱</span>
+                <span class="text-[11px] font-bold text-slate-300">輕按行一格／按住持續移動<br>或直接用手指點擊 3D 物件</span>
             </div>
 
             <!-- Left Button -->
-            <button onpointerdown="setTreasureMoveDir(-1, 0)" onpointerup="setTreasureMoveDir(0, 0)" onpointerleave="setTreasureMoveDir(0, 0)" onclick="nudgeTreasureHero(-1, 0)" class="btn-toy bg-sky-500 hover:bg-sky-400 active:bg-sky-600 text-white font-black w-14 h-12 sm:w-16 sm:h-14 rounded-2xl border-2 border-sky-200 flex flex-col items-center justify-center">
+            <button type="button" onpointerdown="dpadPress(-1, 0, event)" onpointerup="dpadRelease(event)" onpointercancel="dpadRelease(event)" onpointerleave="dpadRelease(event)" class="btn-toy bg-sky-500 hover:bg-sky-400 active:bg-sky-600 text-white font-black w-14 h-12 sm:w-16 sm:h-14 rounded-2xl border-2 border-sky-200 flex flex-col items-center justify-center">
                 <i class="fa-solid fa-caret-left text-xl sm:text-2xl leading-none"></i>
                 <span class="text-[10px] sm:text-xs font-black">左</span>
             </button>
 
             <!-- Up & Down Column -->
             <div class="flex flex-col gap-1.5">
-                <button onpointerdown="setTreasureMoveDir(0, -1)" onpointerup="setTreasureMoveDir(0, 0)" onpointerleave="setTreasureMoveDir(0, 0)" onclick="nudgeTreasureHero(0, -1)" class="btn-toy bg-amber-400 hover:bg-amber-300 active:bg-amber-500 text-amber-950 font-black w-16 h-11 sm:w-20 sm:h-12 rounded-2xl border-2 border-amber-200 flex items-center justify-center gap-1">
+                <button type="button" onpointerdown="dpadPress(0, -1, event)" onpointerup="dpadRelease(event)" onpointercancel="dpadRelease(event)" onpointerleave="dpadRelease(event)" class="btn-toy bg-amber-400 hover:bg-amber-300 active:bg-amber-500 text-amber-950 font-black w-16 h-11 sm:w-20 sm:h-12 rounded-2xl border-2 border-amber-200 flex items-center justify-center gap-1">
                     <i class="fa-solid fa-caret-up text-lg sm:text-xl"></i>
                     <span class="text-xs sm:text-sm font-black">上</span>
                 </button>
-                <button onpointerdown="setTreasureMoveDir(0, 1)" onpointerup="setTreasureMoveDir(0, 0)" onpointerleave="setTreasureMoveDir(0, 0)" onclick="nudgeTreasureHero(0, 1)" class="btn-toy bg-amber-400 hover:bg-amber-300 active:bg-amber-500 text-amber-950 font-black w-16 h-11 sm:w-20 sm:h-12 rounded-2xl border-2 border-amber-200 flex items-center justify-center gap-1">
+                <button type="button" onpointerdown="dpadPress(0, 1, event)" onpointerup="dpadRelease(event)" onpointercancel="dpadRelease(event)" onpointerleave="dpadRelease(event)" class="btn-toy bg-amber-400 hover:bg-amber-300 active:bg-amber-500 text-amber-950 font-black w-16 h-11 sm:w-20 sm:h-12 rounded-2xl border-2 border-amber-200 flex items-center justify-center gap-1">
                     <i class="fa-solid fa-caret-down text-lg sm:text-xl"></i>
                     <span class="text-xs sm:text-sm font-black">下</span>
                 </button>
             </div>
 
             <!-- Right Button -->
-            <button onpointerdown="setTreasureMoveDir(1, 0)" onpointerup="setTreasureMoveDir(0, 0)" onpointerleave="setTreasureMoveDir(0, 0)" onclick="nudgeTreasureHero(1, 0)" class="btn-toy bg-sky-500 hover:bg-sky-400 active:bg-sky-600 text-white font-black w-14 h-12 sm:w-16 sm:h-14 rounded-2xl border-2 border-sky-200 flex flex-col items-center justify-center">
+            <button type="button" onpointerdown="dpadPress(1, 0, event)" onpointerup="dpadRelease(event)" onpointercancel="dpadRelease(event)" onpointerleave="dpadRelease(event)" class="btn-toy bg-sky-500 hover:bg-sky-400 active:bg-sky-600 text-white font-black w-14 h-12 sm:w-16 sm:h-14 rounded-2xl border-2 border-sky-200 flex flex-col items-center justify-center">
                 <i class="fa-solid fa-caret-right text-xl sm:text-2xl leading-none"></i>
                 <span class="text-[10px] sm:text-xs font-black">右</span>
             </button>
         </div>
 
-        <!-- Main Visual Mission Bar (Replaced TTS speaker with Big Target Numeral Card) -->
+        <!-- Main Visual Mission Bar -->
         <div class="pointer-events-auto flex items-center gap-2.5 sm:gap-3.5 bg-white/95 backdrop-blur-md px-3.5 py-2.5 sm:px-5 sm:py-3 rounded-3xl border-4 border-sky-300 shadow-2xl max-w-2xl w-full justify-between">
-            <!-- Big Visual Target Numeral Badge (Clear non-verbal cue for toddlers) -->
-            <button onclick="triggerVisualHint(true)" id="target-number-card" class="btn-toy flex-shrink-0 min-w-[60px] h-14 sm:min-w-[72px] sm:h-16 px-2.5 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-400 text-slate-900 flex flex-col items-center justify-center border-2 border-amber-500 animate-pulse-soft" title="目標數字提示卡" style="background: linear-gradient(rgb(252, 211, 77), rgb(251, 191, 36)); color: rgb(15, 23, 42);">
-                <span id="target-badge-num" class="text-2xl sm:text-3xl font-black leading-none" style="font-family: 'Fredoka', sans-serif;">2</span>
-                <span id="target-badge-dots" class="text-[10px] sm:text-xs font-black text-amber-900 tracking-tighter mt-0.5">●●</span>
+            <!-- Big Visual Target Numeral Badge (Clear non-verbal cue / replay trigger) -->
+            <button type="button" id="target-number-card" class="btn-toy flex-shrink-0 min-w-[60px] h-14 sm:min-w-[72px] sm:h-16 px-2.5 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-400 text-slate-900 flex flex-col items-center justify-center border-2 border-amber-500 animate-pulse-soft" title="目標提示卡（點擊可重聽讀題或顯示提示）" style="background: linear-gradient(rgb(252, 211, 77), rgb(251, 191, 36)); color: rgb(15, 23, 42);">
+                <span id="target-badge-num" class="text-2xl sm:text-3xl font-black leading-none" style="font-family: 'Fredoka', sans-serif;">1</span>
+                <span id="target-badge-dots" class="text-[10px] sm:text-xs font-black text-amber-900 tracking-tighter mt-0.5">●</span>
             </button>
 
             <!-- Instruction Text -->
@@ -356,8 +377,8 @@
 
     <!-- ==================== MODAL 1: TEACHER / PARENT SETTINGS (教學調適設定) ==================== -->
     <div id="settings-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 hidden">
-        <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 border-4 border-indigo-200 shadow-2xl max-h-[90vh] overflow-y-auto">
-            <div class="flex items-center justify-between border-b-2 border-slate-100 pb-4 mb-5">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 border-4 border-indigo-200 shadow-2xl max-h-[90vh] overflow-y-auto modal-scroll">
+            <div class="flex items-center justify-between border-b-2 border-slate-100 pb-4 mb-4">
                 <div class="flex items-center gap-3">
                     <div class="w-11 h-11 rounded-2xl bg-indigo-100 text-indigo-600 flex items-center justify-center text-xl font-bold">
                         <i class="fa-solid fa-sliders"></i>
@@ -372,84 +393,116 @@
                 </button>
             </div>
 
-            <div class="space-y-5">
-                <!-- Setting 0: Cognitive Subject Selection -->
+            <!-- 3-Tab Navigation -->
+            <div class="grid grid-cols-3 gap-2 mb-5 bg-slate-100 p-1.5 rounded-2xl">
+                <button type="button" id="settings-tab-btn-general" onclick="switchSettingsTab('general')" class="py-2 px-2 rounded-xl font-black text-xs sm:text-sm bg-indigo-600 text-white shadow-sm transition-all">
+                    ⚙️ 教學調適
+                </button>
+                <button type="button" id="settings-tab-btn-lock" onclick="switchSettingsTab('lock')" class="py-2 px-2 rounded-xl font-black text-xs sm:text-sm text-slate-600 hover:bg-white/70 transition-all">
+                    🎯 目標鎖定
+                </button>
+                <button type="button" id="settings-tab-btn-report" onclick="switchSettingsTab('report')" class="py-2 px-2 rounded-xl font-black text-xs sm:text-sm text-slate-600 hover:bg-white/70 transition-all">
+                    📊 學習報告
+                </button>
+            </div>
+
+            <!-- Tab 1: General Settings -->
+            <div id="settings-tab-general" class="space-y-3.5">
+                <!-- Setting 1: Cognitive Subject Selection -->
                 <div>
-                    <label class="block text-sm font-black text-slate-700 mb-2">
-                        🎓 1. 幼兒認知學習主題（可隨時於頂部切換）
+                    <label class="block text-sm font-black text-slate-700 mb-1.5">
+                        🎓 1. 幼兒認知學習主題（可隨時切換）
                     </label>
-                    <div class="grid grid-cols-3 gap-2.5">
-                        <button onclick="switchSubject('number'); syncSettingsUI();" id="set-subj-number" class="setting-pill py-3 px-2 rounded-2xl font-bold text-sm sm:text-base border-2 transition-all bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100">
+                    <div class="grid grid-cols-3 gap-2">
+                        <button onclick="switchSubject('number'); syncSettingsUI();" id="set-subj-number" class="setting-pill py-2 px-2 rounded-2xl font-bold text-sm border-2 transition-all bg-indigo-600 text-white border-indigo-600 shadow-md">
                             🔢 數字認知<br><span class="text-xs font-normal opacity-80">1 - 10 與數量</span>
                         </button>
-                        <button onclick="switchSubject('color'); syncSettingsUI();" id="set-subj-color" class="setting-pill py-3 px-2 rounded-2xl font-bold text-sm sm:text-base border-2 transition-all bg-indigo-600 text-white border-indigo-600 shadow-md">
+                        <button onclick="switchSubject('color'); syncSettingsUI();" id="set-subj-color" class="setting-pill py-2 px-2 rounded-2xl font-bold text-sm border-2 transition-all bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100">
                             🎨 顏色認知<br><span class="text-xs font-normal opacity-80">6 種基礎色彩</span>
                         </button>
-                        <button onclick="switchSubject('shape'); syncSettingsUI();" id="set-subj-shape" class="setting-pill py-3 px-2 rounded-2xl font-bold text-sm sm:text-base border-2 transition-all bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100">
+                        <button onclick="switchSubject('shape'); syncSettingsUI();" id="set-subj-shape" class="setting-pill py-2 px-2 rounded-2xl font-bold text-sm border-2 transition-all bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100">
                             🔺 形狀認知<br><span class="text-xs font-normal opacity-80">6 種立體幾何</span>
                         </button>
                     </div>
                 </div>
 
-                <!-- Setting 1: Number Range -->
+                <!-- Setting 2: Number Range -->
                 <div id="setting-number-range-box">
-                    <label class="block text-sm font-black text-slate-700 mb-2">
+                    <label class="block text-sm font-black text-slate-700 mb-1.5">
                         🔢 2. 認讀數字範圍（當選擇「數字主題」時適用）
                     </label>
-                    <div class="grid grid-cols-3 gap-2.5">
-                        <button onclick="updateSetting('range', '1-5')" id="set-range-1-5" class="setting-pill py-3 px-3 rounded-2xl font-bold text-sm sm:text-base border-2 transition-all bg-indigo-600 text-white border-indigo-600 shadow-md">
+                    <div class="grid grid-cols-3 gap-2">
+                        <button onclick="updateSetting('range', '1-5')" id="set-range-1-5" class="setting-pill py-2 px-2 rounded-2xl font-bold text-sm border-2 transition-all bg-indigo-600 text-white border-indigo-600 shadow-md">
                             1 - 5<br><span class="text-xs font-normal opacity-80">初階 (K1)</span>
                         </button>
-                        <button onclick="updateSetting('range', '6-10')" id="set-range-6-10" class="setting-pill py-3 px-3 rounded-2xl font-bold text-sm sm:text-base border-2 transition-all bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100">
+                        <button onclick="updateSetting('range', '6-10')" id="set-range-6-10" class="setting-pill py-2 px-2 rounded-2xl font-bold text-sm border-2 transition-all bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100">
                             6 - 10<br><span class="text-xs font-normal opacity-80">進階 (K2)</span>
                         </button>
-                        <button onclick="updateSetting('range', '1-10')" id="set-range-1-10" class="setting-pill py-3 px-3 rounded-2xl font-bold text-sm sm:text-base border-2 transition-all bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100">
+                        <button onclick="updateSetting('range', '1-10')" id="set-range-1-10" class="setting-pill py-2 px-2 rounded-2xl font-bold text-sm border-2 transition-all bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100">
                             1 - 10<br><span class="text-xs font-normal opacity-80">綜合挑戰</span>
                         </button>
                     </div>
                 </div>
 
-                <!-- Setting 2: Option Count (Errorless to Standard) -->
+                <!-- Setting 3: Option Count (Errorless to Standard) -->
                 <div>
-                    <label class="block text-sm font-black text-slate-700 mb-2">
+                    <label class="block text-sm font-black text-slate-700 mb-1.5">
                         🎯 3. 選項數量（難度與無錯誤學習調適）
                     </label>
-                    <div class="grid grid-cols-3 gap-2.5">
-                        <button onclick="updateSetting('choices', 1)" id="set-choices-1" class="setting-pill py-3 px-2 rounded-2xl font-bold text-sm sm:text-base border-2 transition-all bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100">
+                    <div class="grid grid-cols-3 gap-2">
+                        <button onclick="updateSetting('choices', 1)" id="set-choices-1" class="setting-pill py-2 px-2 rounded-2xl font-bold text-sm border-2 transition-all bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100">
                             1 選 1<br><span class="text-xs font-normal opacity-80">無錯誤學習</span>
                         </button>
-                        <button onclick="updateSetting('choices', 2)" id="set-choices-2" class="setting-pill py-3 px-2 rounded-2xl font-bold text-sm sm:text-base border-2 transition-all bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100">
+                        <button onclick="updateSetting('choices', 2)" id="set-choices-2" class="setting-pill py-2 px-2 rounded-2xl font-bold text-sm border-2 transition-all bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100">
                             2 選 1<br><span class="text-xs font-normal opacity-80">基礎辨別</span>
                         </button>
-                        <button onclick="updateSetting('choices', 3)" id="set-choices-3" class="setting-pill py-3 px-2 rounded-2xl font-bold text-sm sm:text-base border-2 transition-all bg-indigo-600 text-white border-indigo-600 shadow-md">
+                        <button onclick="updateSetting('choices', 3)" id="set-choices-3" class="setting-pill py-2 px-2 rounded-2xl font-bold text-sm border-2 transition-all bg-indigo-600 text-white border-indigo-600 shadow-md">
                             3 選 1<br><span class="text-xs font-normal opacity-80">標準挑戰</span>
                         </button>
                     </div>
                 </div>
 
-                <!-- Setting 3: Background Distraction Level -->
+                <!-- Setting 4: Background Distraction Level -->
                 <div>
-                    <label class="block text-sm font-black text-slate-700 mb-2">
-                        🌿 3. 3D 場景背景（視覺干擾控制）
+                    <label class="block text-sm font-black text-slate-700 mb-1.5">
+                        🌿 4. 3D 場景背景（視覺干擾控制）
                     </label>
-                    <div class="grid grid-cols-2 gap-2.5">
-                        <button onclick="updateSetting('lowDistraction', false)" id="set-bg-rich" class="setting-pill py-3 px-3 rounded-2xl font-bold text-sm border-2 transition-all flex items-center justify-center gap-2 bg-indigo-600 text-white border-indigo-600 shadow-md">
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="updateSetting('lowDistraction', false)" id="set-bg-rich" class="setting-pill py-2 px-3 rounded-2xl font-bold text-sm border-2 transition-all flex items-center justify-center gap-2 bg-indigo-600 text-white border-indigo-600 shadow-md">
                             <span>🌈</span>
                             <span>豐富 3D 樂園背景</span>
                         </button>
-                        <button onclick="updateSetting('lowDistraction', true)" id="set-bg-calm" class="setting-pill py-3 px-3 rounded-2xl font-bold text-sm border-2 transition-all flex items-center justify-center gap-2 bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100">
+                        <button onclick="updateSetting('lowDistraction', true)" id="set-bg-calm" class="setting-pill py-2 px-3 rounded-2xl font-bold text-sm border-2 transition-all flex items-center justify-center gap-2 bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100">
                             <span>🌿</span>
                             <span>低干擾純色背景</span>
                         </button>
                     </div>
                 </div>
 
-                <!-- Setting 4: Auto Visual Prompt & Quantity Counting -->
-                <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
+                <!-- Setting 5: Cantonese Speech Rate -->
+                <div>
+                    <label class="block text-sm font-black text-slate-700 mb-1.5">
+                        🗣️ 5. 廣東話讀題語速
+                    </label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button type="button" onclick="updateSetting('voiceRate', 0.78)" id="set-vrate-slow" class="setting-pill py-2 px-2 rounded-2xl font-bold text-sm border-2 transition-all bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100">
+                            🐢 慢速<br><span class="text-xs font-normal opacity-80">清晰易聽</span>
+                        </button>
+                        <button type="button" onclick="updateSetting('voiceRate', 0.94)" id="set-vrate-normal" class="setting-pill py-2 px-2 rounded-2xl font-bold text-sm border-2 transition-all bg-indigo-600 text-white border-indigo-600 shadow-md">
+                            🐇 標準<br><span class="text-xs font-normal opacity-80">自然節奏</span>
+                        </button>
+                        <button type="button" onclick="updateSetting('voiceRate', 1.06)" id="set-vrate-fast" class="setting-pill py-2 px-2 rounded-2xl font-bold text-sm border-2 transition-all bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100">
+                            ⚡ 輕快<br><span class="text-xs font-normal opacity-80">熟練挑戰</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Auto Visual Prompt & Quantity Counting -->
+                <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-2.5">
                     <div class="flex items-center justify-between">
                         <div>
                             <div class="font-bold text-slate-800 text-sm sm:text-base">💡 6秒自動視覺提示</div>
-                            <div class="text-xs text-slate-500">若幼兒停頓未按，正確 3D 數字會自動發光彈跳</div>
+                            <div class="text-xs text-slate-500">若幼兒停頓未按，正確 3D 物件會自動發光彈跳</div>
                         </div>
                         <button id="toggle-autoprompt" onclick="updateSetting('autoPrompt', !gameState.settings.autoPrompt)" class="w-14 h-8 rounded-full transition-colors p-1 flex items-center bg-emerald-500">
                             <div class="w-6 h-6 rounded-full bg-white shadow transform transition-transform translate-x-6"></div>
@@ -468,6 +521,12 @@
                 </div>
             </div>
 
+            <!-- Tab 2: Target Lock & Step Flowchart (Mounted by Patch 6) -->
+            <div id="settings-tab-lock" class="hidden space-y-4"></div>
+
+            <!-- Tab 3: Local Learning Progress Report -->
+            <div id="settings-tab-report" class="hidden space-y-4"></div>
+
             <div class="mt-6 flex justify-end">
                 <button onclick="toggleSettingsModal(false)" class="btn-toy w-full py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-lg">
                     完成並返回遊戲
@@ -478,12 +537,12 @@
 
     <!-- ==================== MODAL 2: TOY COLLECTION CABINET (我的3D玩具櫃) ==================== -->
     <div id="toy-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-7 border-4 border-pink-300 shadow-2xl max-h-[90vh] overflow-y-auto">
+        <div class="bg-white rounded-3xl max-w-2xl w-full p-5 sm:p-6 border-4 border-pink-300 shadow-2xl max-h-[90vh] overflow-y-auto modal-scroll">
             <div class="flex items-center justify-between border-b-2 border-pink-100 pb-4 mb-4">
                 <div class="flex items-center gap-3">
                     <span class="text-3xl">🏆</span>
                     <div>
-                        <h2 class="text-xl sm:text-2xl font-black text-slate-800">我的數字玩具寶盒</h2>
+                        <h2 class="text-xl sm:text-2xl font-black text-slate-800">我的 3D 認知玩具寶盒</h2>
                         <p class="text-xs sm:text-sm text-slate-500 font-medium">每集齊 5 粒星星就可以解鎖一個新玩具！撳下佢哋會講嘢㗎！</p>
                     </div>
                 </div>
@@ -498,6 +557,9 @@
                 <div id="new-reward-name" class="text-2xl font-black text-orange-600 mt-1">🦖 1號小恐龍</div>
             </div>
 
+            <!-- Toy Speech Bubble (Appears when tapping an unlocked toy) -->
+            <div id="toy-speech-bubble" class="hidden mb-4 bg-sky-50 border-2 border-sky-300 rounded-2xl px-4 py-3 text-center font-black text-sky-900 text-sm sm:text-base shadow-sm"></div>
+
             <!-- Grid of 10 Number Toys -->
             <div id="toy-grid" class="grid grid-cols-2 sm:grid-cols-5 gap-3">
                 <!-- Populated by JS -->
@@ -511,14 +573,11 @@
         </div>
     </div>
 
-    <!-- ==================== MODAL 3: GITHUB MULTI-FILE EXPORTER (GitHub 專案分拆與匯出中心) ==================== -->
-
     <!-- Modular Game Scripts (Root level to match flat GitHub upload) -->
     <script src="config.js"></script>
     <script src="audio.js"></script>
     <script src="scene3d.js"></script>
     <script src="main.js"></script>
-<script src="main.js"></script>
-<script src="category-game.js"></script>
+    <script src="category-game.js"></script>
 </body>
 </html>

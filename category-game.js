@@ -142,6 +142,32 @@
     };
     window.catSortState = sortState;
 
+    const _catDragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.1);
+    const _catHitPt = new THREE.Vector3();
+    let catAutoPromptTimer = null;
+
+    function clearCatAutoPrompt() {
+        if (catAutoPromptTimer) {
+            clearTimeout(catAutoPromptTimer);
+            catAutoPromptTimer = null;
+        }
+    }
+
+    function scheduleCatAutoPrompt() {
+        clearCatAutoPrompt();
+        if (gameState.inLobby || gameState.mode !== 'categorysort' || !gameState.settings.autoPrompt || sortState.roundDone || sortState.quizFinished) return;
+        catAutoPromptTimer = setTimeout(() => {
+            if (gameState.inLobby || gameState.mode !== 'categorysort' || sortState.roundDone || sortState.quizFinished || sortState.draggingItem) return;
+            const nextUnsorted = sortState.items.find(i => !i.sorted && (!sortState.targetSingleCat || i.info.cat === sortState.targetSingleCat));
+            if (nextUnsorted) {
+                sortState.hadHintThisQ = true;
+                nextUnsorted.targetY = 0.92;
+                const z = sortState.zones[nextUnsorted.info.cat];
+                if (z) z.hintTimer = 2.6;
+            }
+        }, 6000);
+    }
+
     function speakCantonese(text, force = false) {
         if (typeof window.speakCantoneseSmart === 'function') {
             window.speakCantoneseSmart(text, force);
@@ -789,6 +815,7 @@
                 ],
                 root,
                 ringMat,
+                banner,
                 hintArrow,
                 hitBox,
                 hintTimer: 0
@@ -874,7 +901,7 @@
         if (!nextBar) {
             nextBar = document.createElement('div');
             nextBar.id = 'cat-sort-next-bar';
-            nextBar.className = 'fixed right-3 sm:right-6 bottom-3 sm:bottom-5 z-40 pointer-events-auto hidden items-center gap-3 bg-emerald-500 text-white px-4 py-2.5 sm:px-5 sm:py-3 rounded-3xl border-4 border-white shadow-2xl';
+            nextBar.className = 'fixed right-3 sm:right-6 bottom-28 sm:bottom-5 z-40 pointer-events-auto hidden items-center gap-3 bg-emerald-500 text-white px-4 py-2.5 sm:px-5 sm:py-3 rounded-3xl border-4 border-white shadow-2xl';
             nextBar.innerHTML = `
                 <span class="w-8 h-8 rounded-full bg-white text-emerald-600 font-black text-xl flex items-center justify-center shadow">✓</span>
                 <span id="cat-sort-next-msg" class="font-black text-sm sm:text-lg">好叻呀！全部分啱晒！</span>
@@ -932,7 +959,67 @@
     window.setCategorySortDifficulty = function (diff) {
         if (typeof playPopSound === 'function') playPopSound(560);
         sortState.difficulty = diff;
+        if (typeof gameState !== 'undefined' && gameState.inLobby) {
+            window.renderCategoryLobbyModes();
+            return;
+        }
         window.restartCategorySortQuiz();
+    };
+
+    window.renderCategoryLobbyModes = function () {
+        const wrap = document.getElementById('lobby-category-presets-wrap');
+        if (!wrap) return;
+        const isAll4 = (sortState.difficulty === 'all4');
+        const presetStyles = [
+            'from-rose-50 to-sky-50 hover:from-rose-100 hover:to-sky-100 border-rose-300',
+            'from-emerald-50 to-purple-50 hover:from-emerald-100 hover:to-purple-100 border-emerald-300',
+            'from-amber-50 to-emerald-50 hover:from-amber-100 hover:to-emerald-100 border-amber-300',
+            'from-sky-50 to-indigo-50 hover:from-sky-100 hover:to-indigo-100 border-sky-300',
+            'from-yellow-100 via-emerald-50 to-sky-100 hover:from-yellow-200 hover:to-sky-200 border-amber-400 sm:col-span-2'
+        ];
+        const presetDescs = [
+            '分辨香甜水果與馬路／天空交通工具',
+            '分辨可愛動物與每日使用嘅生活用品',
+            '分辨植物水果與識郁識叫嘅小動物',
+            '分辨出街交通工具與屋企日常用品',
+            '每題隨機抽兩類混合大挑戰，一次過認識 40 種常用詞彙！'
+        ];
+
+        const cardsHtml = CATEGORY_PRESETS.map((p, idx) => `
+            <button type="button" onclick="window.startCategoryPresetFromLobby('${p.id}')" class="btn-toy group bg-gradient-to-r ${presetStyles[idx % presetStyles.length]} p-5 rounded-3xl border-4 flex items-center gap-4 text-left shadow-sm">
+                <div class="flex-1">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-lg sm:text-xl font-black text-slate-800">${p.label}</span>
+                        <span class="text-xs font-black bg-emerald-500 text-white px-2.5 py-1 rounded-full">10 題</span>
+                    </div>
+                    <p class="text-xs sm:text-sm font-bold text-slate-500 mt-1">${presetDescs[idx] || ''}</p>
+                </div>
+                <i class="fa-solid fa-circle-arrow-right text-2xl text-emerald-500 group-hover:translate-x-1 transition-transform flex-shrink-0"></i>
+            </button>
+        `).join('');
+
+        wrap.innerHTML = `
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-emerald-50 border-2 border-emerald-200 rounded-2xl px-4 py-2.5">
+                <span class="text-sm font-black text-emerald-900">⚙️ 選擇每題分類難度：</span>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="setCategorySortDifficulty('all4')" class="btn-toy-sm px-3 py-1.5 rounded-xl text-xs sm:text-sm font-black border-2 ${isAll4 ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-600 border-slate-200'}">
+                        🧩 4件全分（標準）
+                    </button>
+                    <button type="button" onclick="setCategorySortDifficulty('one')" class="btn-toy-sm px-3 py-1.5 rounded-xl text-xs sm:text-sm font-black border-2 ${!isAll4 ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-600 border-slate-200'}">
+                        🌱 單件入門（基礎）
+                    </button>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                ${cardsHtml}
+            </div>
+        `;
+    };
+
+    window.startCategoryPresetFromLobby = function (presetId) {
+        sortState.presetId = presetId;
+        sortState.questionPlan = generate10QuestionPlan(presetId);
+        startGameFromLobby('categorysort');
     };
 
     function renderSortTopBar() {
@@ -963,6 +1050,7 @@
                 </button>
             </div>
         `;
+        if (typeof window.dockTopFloatingBars === 'function') window.dockTopFloatingBars();
     }
 
     // ==================== 6. 載入題目與動態語義分類回饋 ====================
@@ -970,6 +1058,7 @@
         ensureStageBuilt();
         ensureCategoryHUD();
         hideSortModals();
+        clearCatAutoPrompt();
 
         if (!sortState.questionPlan || sortState.questionPlan.length !== 10) {
             sortState.questionPlan = generate10QuestionPlan(sortState.presetId);
@@ -1025,14 +1114,19 @@
             setPromptUI(`第 ${qIdx + 1} 題：請將「${leftMeta.title}」拖去左邊，將「${rightMeta.title}」拖去右邊！`, ``);
         }
         updateRightButtonForMode();
+        scheduleCatAutoPrompt();
     }
 
     function handleDropOnZone(item, zone) {
         if (!item || !zone || item.sorted || sortState.roundDone) return;
+        clearCatAutoPrompt();
 
         // 單件入門模式：先引導小朋友揀指定類別
         if (sortState.difficulty === 'one' && sortState.targetSingleCat && item.info.cat !== sortState.targetSingleCat) {
             sortState.hadHintThisQ = true;
+            if (typeof window.recordCognitiveAttempt === 'function') {
+                window.recordCognitiveAttempt('category', item.info.cat, false, false);
+            }
             if (typeof playGentleNudge === 'function') playGentleNudge();
             item.targetX = item.homeX; item.targetY = item.homeY; item.targetZ = item.homeZ; item.targetScale = 1.0;
             item.wobbleTimer = 0.55;
@@ -1041,11 +1135,15 @@
             const wantMeta = CATEGORY_META[sortState.targetSingleCat];
             const dirWord = (sortState.targetSingleCat === sortState.leftCat) ? '左邊' : '右邊';
             setPromptUI(`💡 今題我哋先搵 1 個「${wantMeta.title}」拖去${dirWord}${wantMeta.zoneName}試吓啦！`, ``);
+            scheduleCatAutoPrompt();
             return;
         }
 
         if (item.info.cat === zone.cat) {
             // ✅ 答對：穩妥放入對應區域格位 + 正向鼓勵
+            if (typeof window.recordCognitiveAttempt === 'function') {
+                window.recordCognitiveAttempt('category', item.info.cat, true, !sortState.hadHintThisQ);
+            }
             item.sorted = true;
             const freeSlot = zone.slots.find(s => !s.taken) || { x: zone.x, z: zone.z };
             freeSlot.taken = true;
@@ -1071,6 +1169,7 @@
             if (!finishedThisRound) {
                 const remain = sortState.items.filter(i => !i.sorted).length;
                 setPromptUI(`👍 啱喇！${item.info.msg}仲有 ${remain} 件，繼續拖去啱嘅位置啦！`, ``);
+                scheduleCatAutoPrompt();
                 return;
             }
 
@@ -1078,22 +1177,39 @@
             if (!sortState.hadHintThisQ) sortState.independentCount += 1;
             else sortState.scaffoldedCount += 1;
 
+            const isHalfway = (sortState.qIndex === 4);
+            if (isHalfway && typeof awardStarProgress === 'function') {
+                awardStarProgress();
+            }
+
             const isLast = (sortState.qIndex >= sortState.totalQuestions - 1);
-            setPromptUI(`🌟 好叻呀！${item.info.msg}本題分類完成！`, ``);
+            setPromptUI(isHalfway ? `⭐ 完成一半 5/10 題！獎勵一粒星星 ⭐！${item.info.msg}` : `🌟 好叻呀！${item.info.msg}本題分類完成！`, ``);
 
             const bar = document.getElementById('cat-sort-next-bar');
             const msg = document.getElementById('cat-sort-next-msg');
             const btn = document.getElementById('cat-sort-next-btn');
             if (bar && msg && btn) {
-                msg.textContent = isLast ? '10 題全部分類完成！' : `第 ${sortState.qIndex + 1} 題完成！好叻呀！`;
-                btn.textContent = isLast ? '睇總結獎勵 🏆' : '下一題 ➔';
+                if (isLast) {
+                    msg.textContent = '10 題全部分類完成！';
+                    btn.textContent = '睇總結獎勵 🏆';
+                } else if (isHalfway) {
+                    msg.textContent = '完成一半 5/10 題！獎勵一粒星星 ⭐！';
+                    btn.textContent = '繼續下一題 ➔';
+                } else {
+                    msg.textContent = `第 ${sortState.qIndex + 1} 題完成！好叻呀！`;
+                    btn.textContent = '下一題 ➔';
+                }
                 bar.classList.remove('hidden');
                 bar.classList.add('flex');
+                if (typeof window.upgradeBottomLeftPromptAndBanner === 'function') window.upgradeBottomLeftPromptAndBanner();
             }
             updateRightButtonForMode();
         } else {
             // 💡 答錯：無紅叉懲罰，順滑彈回原位 + 點亮正確目標區金色箭咀與語義特徵提示
             sortState.hadHintThisQ = true;
+            if (typeof window.recordCognitiveAttempt === 'function') {
+                window.recordCognitiveAttempt('category', item.info.cat, false, false);
+            }
             if (typeof playGentleNudge === 'function') playGentleNudge();
 
             item.targetX = item.homeX;
@@ -1109,6 +1225,7 @@
                 const cMeta = correctZone.meta;
                 setPromptUI(`💡「${item.info.name}」係${cMeta.hintCue}，試吓拖去${dirWord}「${cMeta.bannerText}」啦！`, ``);
             }
+            scheduleCatAutoPrompt();
         }
     }
 
@@ -1133,7 +1250,7 @@
             }
             const modal = document.getElementById('cat-sort-summary-modal');
             if (modal) { modal.classList.remove('hidden'); modal.classList.add('flex'); }
-            speakCantonese('好叻呀！十題分類全部完成晒喇！撳再玩一次可以繼續挑戰其他類別㗎！', true);
+            speakCantonese('好叻呀！十題分類全部完成晒喇！撳再玩一次可以繼續挑戰其他類別㗎！', false);
         }
     };
 
@@ -1163,6 +1280,7 @@
             e.stopImmediatePropagation();
             if (sortState.roundDone || sortState.quizFinished) return;
             if (typeof ensureAudioCtx === 'function') ensureAudioCtx();
+            clearCatAutoPrompt();
 
             setRayFromPointer(e);
 
@@ -1183,15 +1301,18 @@
                 return;
             }
 
-            // 輕觸點選輔助放入
+            // 輕觸點選輔助放入（支援點擊區域底座或上方類別標題牌）
             if (sortState.selectedItem && !sortState.selectedItem.sorted) {
-                const zoneHits = raycaster.intersectObjects(Object.values(sortState.zones).map(z => z.hitBox), false);
+                const zoneTargets = Object.values(sortState.zones).flatMap(z => z.banner ? [z.hitBox, z.banner] : [z.hitBox]);
+                const zoneHits = raycaster.intersectObjects(zoneTargets, false);
                 if (zoneHits.length > 0 && zoneHits[0].object.userData.zoneObj) {
                     const chosen = sortState.selectedItem;
                     sortState.selectedItem = null;
                     handleDropOnZone(chosen, zoneHits[0].object.userData.zoneObj);
+                    return;
                 }
             }
+            scheduleCatAutoPrompt();
         }, true);
 
         dom.addEventListener('pointermove', (e) => {
@@ -1202,11 +1323,9 @@
             sortState.movedPx = Math.hypot(e.clientX - sortState.pointerStart.x, e.clientY - sortState.pointerStart.y);
 
             setRayFromPointer(e);
-            const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.1);
-            const pt = new THREE.Vector3();
-            if (raycaster.ray.intersectPlane(plane, pt)) {
-                it.targetX = THREE.MathUtils.clamp(pt.x, -6.8, 6.8);
-                it.targetZ = THREE.MathUtils.clamp(pt.z, -2.8, 4.4);
+            if (raycaster.ray.intersectPlane(_catDragPlane, _catHitPt)) {
+                it.targetX = THREE.MathUtils.clamp(_catHitPt.x, -6.8, 6.8);
+                it.targetZ = THREE.MathUtils.clamp(_catHitPt.z, -2.8, 4.4);
                 it.targetY = 1.7;
 
                 if (sortState.dragShadowRing) {
@@ -1242,10 +1361,12 @@
                 });
                 const lTitle = CATEGORY_META[sortState.leftCat].title;
                 const rTitle = CATEGORY_META[sortState.rightCat].title;
-                speakCantonese(`${it.info.name}。請拖去左邊${lTitle}，或者右邊${rTitle}啦！`, true);
+                speakCantonese(`${it.info.name}。請拖去左邊${lTitle}，或者右邊${rTitle}啦！`, false);
+                scheduleCatAutoPrompt();
             } else {
                 sortState.selectedItem = null;
                 it.targetX = it.homeX; it.targetY = it.homeY; it.targetZ = it.homeZ; it.targetScale = 1.0;
+                scheduleCatAutoPrompt();
             }
         };
 
@@ -1255,8 +1376,10 @@
 
     // ==================== 8. 60FPS 動畫與大廳無縫接駁 ====================
     function updateSortScene(dt, elapsed) {
-        if (!categorySortGroup.visible) return;
+        if (document.hidden || !categorySortGroup.visible) return;
         if (typeof environmentGroup !== 'undefined') environmentGroup.visible = false;
+
+        const hasSelectedIdle = Boolean(sortState.selectedItem && !sortState.draggingItem && !sortState.selectedItem.sorted);
 
         Object.values(sortState.zones).forEach(z => {
             const hovered = (sortState.hoveredZone === z);
@@ -1271,9 +1394,25 @@
             } else {
                 z.hintArrow.visible = false;
                 z.ringMat.color.setHex(z.meta.ringHex);
-                z.ringMat.opacity = hovered ? 0.95 : 0.5;
+                if (hovered) {
+                    z.ringMat.opacity = 0.95;
+                } else if (hasSelectedIdle) {
+                    z.ringMat.opacity = 0.65 + Math.sin(elapsed * 5) * 0.2;
+                } else {
+                    z.ringMat.opacity = 0.5;
+                }
             }
         });
+
+        if (hasSelectedIdle && sortState.dragShadowRing) {
+            const sel = sortState.selectedItem;
+            sortState.dragShadowRing.visible = true;
+            sortState.dragShadowRing.position.set(sel.wrap.position.x, 0.48, sel.wrap.position.z);
+            sortState.dragShadowRing.scale.setScalar(1.0 + Math.sin(elapsed * 6) * 0.08);
+        } else if (!sortState.draggingItem && sortState.dragShadowRing) {
+            sortState.dragShadowRing.visible = false;
+            sortState.dragShadowRing.scale.setScalar(1.0);
+        }
 
         sortState.items.forEach((it, idx) => {
             const speed = (sortState.draggingItem === it) ? 24 : 11;
@@ -1307,10 +1446,17 @@
         }
 
         if (camera) {
+            const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+            let targetY = 12.2, targetZ = 13.4, lookY = 0.9, lookZ = -0.75;
+            if (aspect < 0.75) {
+                targetY = 14.8; targetZ = 15.2; lookY = 0.7; lookZ = 0.2;
+            } else if (aspect < 1.15) {
+                targetY = 13.4; targetZ = 14.6; lookY = 0.85; lookZ = -0.7;
+            }
             camera.position.x = THREE.MathUtils.lerp(camera.position.x, 0, dt * 5);
-            camera.position.y = THREE.MathUtils.lerp(camera.position.y, 11.2, dt * 5);
-            camera.position.z = THREE.MathUtils.lerp(camera.position.z, 11.6, dt * 5);
-            camera.lookAt(0, 0.75, 0.55);
+            camera.position.y = THREE.MathUtils.lerp(camera.position.y, targetY, dt * 5);
+            camera.position.z = THREE.MathUtils.lerp(camera.position.z, targetZ, dt * 5);
+            camera.lookAt(0, lookY, lookZ);
         }
     }
 
@@ -1322,15 +1468,14 @@
                 const btn = document.createElement('button');
                 btn.id = 'lobby-subj-category';
                 btn.type = 'button';
-                btn.onclick = () => {
-                    gameState.subject = 'category';
-                    startGameFromLobby('categorysort');
-                };
-                btn.className = 'btn-toy group bg-gradient-to-b from-emerald-50 to-teal-100 hover:from-emerald-100 hover:to-teal-200 p-5 rounded-3xl border-4 border-emerald-400 flex flex-col items-center justify-center gap-2 shadow-lg transition-all';
+                btn.onclick = () => selectSubjectFromLobby('category');
+                btn.className = 'btn-toy group relative bg-gradient-to-b from-emerald-400 via-teal-400 to-green-500 hover:from-emerald-300 hover:to-green-400 p-5 sm:p-6 rounded-[28px] border-4 border-white text-left flex sm:flex-col items-center sm:items-center justify-between sm:justify-center gap-4 text-white';
                 btn.innerHTML = `
-                    <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-emerald-500 to-sky-500 text-white flex items-center justify-center text-3xl sm:text-4xl shadow-md group-hover:scale-110 transition-transform">🧺🐾</div>
-                    <span class="text-xl sm:text-2xl font-black text-slate-800">分類樂園</span>
-                    <span class="text-xs sm:text-sm font-bold text-emerald-800 bg-emerald-200/80 px-3 py-0.5 rounded-full">水果・交通・動物・用品</span>
+                    <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl bg-white/90 shadow-inner flex items-center justify-center text-5xl group-hover:scale-110 transition-transform flex-shrink-0">🧺</div>
+                    <div class="flex-1 sm:text-center">
+                        <div class="text-2xl font-black tracking-wide">分類樂園</div>
+                        <p class="text-xs sm:text-sm font-bold text-white/90 mt-1">水果、交通、動物、日常用品</p>
+                    </div>
                 `;
                 firstBtn.parentElement.appendChild(btn);
             }
@@ -1344,6 +1489,7 @@
         const _origOpenLobby = openLobby;
         window.openLobby = openLobby = function (step = 'subject') {
             injectLobbyCards();
+            clearCatAutoPrompt();
             hideSortModals();
             _origOpenLobby(step);
         };
@@ -1355,6 +1501,7 @@
                 gameState.subject = 'category';
                 ensureStageBuilt();
             } else {
+                clearCatAutoPrompt();
                 hideSortModals();
                 categorySortGroup.visible = false;
             }
@@ -1362,9 +1509,14 @@
 
             if (newMode === 'categorysort') {
                 categorySortGroup.visible = true;
-                [window.gachaMachineGroup, window.trainGroup, window.marioStageGroup, window.treasureIslandGroup, window.additionArenaGroup, window.shapeBridgeGroup, window.colorSplashGroup, window.environmentGroup].forEach(grp => {
-                    if (grp) grp.visible = false;
-                });
+                if (typeof gachaMachineGroup !== 'undefined') gachaMachineGroup.visible = false;
+                if (typeof trainGroup !== 'undefined') trainGroup.visible = false;
+                if (typeof marioStageGroup !== 'undefined') marioStageGroup.visible = false;
+                if (typeof treasureIslandGroup !== 'undefined') treasureIslandGroup.visible = false;
+                if (typeof additionArenaGroup !== 'undefined') additionArenaGroup.visible = false;
+                if (typeof shapeBridgeGroup !== 'undefined') shapeBridgeGroup.visible = false;
+                if (typeof colorSplashGroup !== 'undefined') colorSplashGroup.visible = false;
+                if (typeof environmentGroup !== 'undefined') environmentGroup.visible = false;
                 const mainFloor = scene ? scene.getObjectByName('mainFloor') : null;
                 if (mainFloor) mainFloor.visible = false;
                 const dpad = document.getElementById('treasure-dpad-bar');
@@ -1386,6 +1538,7 @@
                 setupSortQuestion(0);
                 return;
             }
+            clearCatAutoPrompt();
             categorySortGroup.visible = false;
             hideSortModals();
             _origStartNewRound();
@@ -1395,6 +1548,7 @@
         window.triggerVisualHint = triggerVisualHint = function (manualClick = false) {
             if (gameState.mode === 'categorysort') {
                 if (sortState.roundDone || sortState.quizFinished) return;
+                sortState.hadHintThisQ = true;
                 if (manualClick && typeof playPopSound === 'function') playPopSound(660);
                 const nextUnsorted = sortState.items.find(i => !i.sorted && (!sortState.targetSingleCat || i.info.cat === sortState.targetSingleCat));
                 if (nextUnsorted) {
@@ -1403,7 +1557,7 @@
                     if (z) {
                         z.hintTimer = 2.6;
                         const dirWord = z.side === 'left' ? '左邊' : '右邊';
-                        speakCantonese(`試吓將「${nextUnsorted.info.name}」拖去${dirWord}${z.meta.zoneName}啦！`, true);
+                        speakCantonese(`試吓將「${nextUnsorted.info.name}」拖去${dirWord}${z.meta.zoneName}啦！`, false);
                     }
                 }
                 return;
@@ -1440,20 +1594,14 @@
             const now = performance.now();
             const dt = Math.min((now - _lastT) / 1000, 0.1);
             _lastT = now;
-            if (categorySortGroup.visible) updateSortScene(dt, now / 1000);
+            if (!document.hidden && categorySortGroup.visible) updateSortScene(dt, now / 1000);
             _origAnim();
-            if (!gameState.inLobby && gameState.mode === 'categorysort') {
-                const tb = document.getElementById('maze-tier-bar');
-                if (tb) tb.style.display = 'flex';
-            }
         };
     }
 
-    const boot = () => {
-        connectToWonderland();
-        injectLobbyCards();
-        bindDragEvents();
-    };
-    if (document.readyState === 'complete') setTimeout(boot, 250);
-    else window.addEventListener('load', () => setTimeout(boot, 250));
+    // 立即掛載 Hooks（消除 250ms 延遲閃動）
+    connectToWonderland();
+    injectLobbyCards();
+    if (document.readyState === 'complete') bindDragEvents();
+    else window.addEventListener('load', bindDragEvents);
 })();

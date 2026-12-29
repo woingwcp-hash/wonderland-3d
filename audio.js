@@ -13,24 +13,34 @@
                 }
             }
             if (audioCtx && audioCtx.state === 'suspended') {
-                audioCtx.resume();
+                audioCtx.resume().catch(() => {});
+            }
+        }
+
+        function syncSfxToggleUI() {
+            const btn = document.getElementById('btn-sfx-toggle');
+            const icon = document.getElementById('sfx-icon');
+            const label = document.getElementById('sfx-label');
+            if (!btn || !icon || !label) return;
+            if (gameState.sfxEnabled) {
+                btn.className = 'btn-toy-sm flex items-center gap-1 bg-sky-500 hover:bg-sky-400 text-white font-bold px-2.5 py-2 sm:px-3.5 sm:py-2.5 rounded-2xl border-2 border-sky-300 text-xs sm:text-sm';
+                icon.className = 'fa-solid fa-music text-sm sm:text-base';
+                label.textContent = '音效：開';
+            } else {
+                btn.className = 'btn-toy-sm flex items-center gap-1 bg-slate-400 hover:bg-slate-500 text-white font-bold px-2.5 py-2 sm:px-3.5 sm:py-2.5 rounded-2xl border-2 border-slate-300 text-xs sm:text-sm';
+                icon.className = 'fa-solid fa-volume-xmark text-sm sm:text-base';
+                label.textContent = '音效：關';
             }
         }
 
         function toggleSfx() {
             gameState.sfxEnabled = !gameState.sfxEnabled;
-            const btn = document.getElementById('btn-sfx-toggle');
-            const icon = document.getElementById('sfx-icon');
-            const label = document.getElementById('sfx-label');
+            syncSfxToggleUI();
             if (gameState.sfxEnabled) {
-                btn.className = 'btn-toy-sm flex items-center gap-1 bg-sky-500 hover:bg-sky-400 text-white font-bold px-2.5 py-2 sm:px-3.5 sm:py-2.5 rounded-2xl border-2 border-sky-300 text-xs sm:text-sm';
-                icon.className = 'fa-solid fa-music text-sm sm:text-base';
-                label.textContent = '音效：開';
                 playPopSound(520);
-            } else {
-                btn.className = 'btn-toy-sm flex items-center gap-1 bg-slate-400 hover:bg-slate-500 text-white font-bold px-2.5 py-2 sm:px-3.5 sm:py-2.5 rounded-2xl border-2 border-slate-300 text-xs sm:text-sm';
-                icon.className = 'fa-solid fa-volume-xmark text-sm sm:text-base';
-                label.textContent = '音效：關';
+            }
+            if (typeof window.saveGameProgress === 'function') {
+                window.saveGameProgress();
             }
         }
 
