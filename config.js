@@ -105,7 +105,7 @@
 
         const gameState = {
             subject: 'number',  // NEW: 'number' | 'color' | 'shape' | 'category'
-            mode: 'gacha',      // 'gacha' | 'train' | 'explore' | 'mario' | 'treasure' | 'addition' | 'shapebridge' | 'colorsplash' | 'categorysort'
+            mode: 'monsterfeed', // 'monsterfeed' | 'colorsplash' | 'shapebridge' | 'gacha' | 'train' | 'explore' | 'mario' | 'treasure' | 'addition' | 'categorysort'
             targetKey: 1,       // Can be number (1..10), color id ('red'), or shape id ('circle')
             targetNumber: 1,    // Kept for legacy compatibility
             currentOptions: [],
@@ -124,7 +124,10 @@
                 lowDistraction: false, // false = rich 3D world, true = clean studio background
                 autoPrompt: true,      // 6-second automatic visual prompt
                 countObjects: true,    // Spawn 3D reinforcement objects after correct tap
-                voiceRate: 0.94        // Cantonese speech rate (0.78 | 0.94 | 1.06)
+                voiceRate: 0.94,       // Cantonese speech rate (0.78 | 0.94 | 1.06)
+                showStepFlow: false,   // Kids-first default: hidden; toggleable in Settings
+                parentLock: false,     // Optional 1.2s long-press lock on Settings gear
+                showTextBar: false     // Optional bottom text bar on flagship 3D modes
             }
         };
 

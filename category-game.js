@@ -168,10 +168,11 @@
         }, 6000);
     }
 
-    function speakCantonese(text, force = false) {
+    function speakCantonese(text, manual = false) {
+        if (!manual || !text) return;
         if (typeof window.speakCantoneseSmart === 'function') {
-            window.speakCantoneseSmart(text, force);
-        } else if (window.voiceReadEnabled !== false && 'speechSynthesis' in window && text) {
+            window.speakCantoneseSmart(text, true);
+        } else if ('speechSynthesis' in window) {
             window.speechSynthesis.cancel();
             const u = new SpeechSynthesisUtterance(text);
             u.lang = 'zh-HK';
@@ -1250,7 +1251,6 @@
             }
             const modal = document.getElementById('cat-sort-summary-modal');
             if (modal) { modal.classList.remove('hidden'); modal.classList.add('flex'); }
-            speakCantonese('好叻呀！十題分類全部完成晒喇！撳再玩一次可以繼續挑戰其他類別㗎！', false);
         }
     };
 
@@ -1359,9 +1359,6 @@
                 sortState.items.forEach(o => {
                     if (o !== it && !o.sorted) { o.targetY = o.homeY; o.targetScale = 1.0; }
                 });
-                const lTitle = CATEGORY_META[sortState.leftCat].title;
-                const rTitle = CATEGORY_META[sortState.rightCat].title;
-                speakCantonese(`${it.info.name}。請拖去左邊${lTitle}，或者右邊${rTitle}啦！`, false);
                 scheduleCatAutoPrompt();
             } else {
                 sortState.selectedItem = null;
@@ -1461,6 +1458,7 @@
     }
 
     function injectLobbyCards() {
+        if (document.getElementById('lobby-flagship-monster')) return;
         const stepSubj = document.getElementById('lobby-step-subject');
         if (stepSubj && !document.getElementById('lobby-subj-category')) {
             const firstBtn = stepSubj.querySelector('button[onclick*="selectSubjectFromLobby"]');
@@ -1556,8 +1554,6 @@
                     const z = sortState.zones[nextUnsorted.info.cat];
                     if (z) {
                         z.hintTimer = 2.6;
-                        const dirWord = z.side === 'left' ? '左邊' : '右邊';
-                        speakCantonese(`試吓將「${nextUnsorted.info.name}」拖去${dirWord}${z.meta.zoneName}啦！`, false);
                     }
                 }
                 return;

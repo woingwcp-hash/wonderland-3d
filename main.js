@@ -1518,8 +1518,8 @@ function onWindowKeyDown(e) {
     }
     if (e.key === 'r' || e.key === 'R') {
         e.preventDefault();
-        if (typeof window.speakCantoneseSmart === 'function') {
-            window.speakCantoneseSmart(document.getElementById('prompt-text')?.textContent || '', true);
+        if (typeof window.speakCurrentPromptManual === 'function') {
+            window.speakCurrentPromptManual();
         }
         return;
     }
@@ -1952,11 +1952,9 @@ function renderToyCabinetGrid() {
                 card.classList.add('animate-toy-pop');
                 const bubble = document.getElementById('toy-speech-bubble');
                 if (bubble) {
-                    bubble.textContent = `${toy.icon} ${toy.name}：「${toy.desc}」`;
+                    bubble.dataset.speakText = `${toy.name}！${toy.desc}`;
+                    bubble.textContent = `${toy.icon} ${toy.name}：「${toy.desc}」 🔊`;
                     bubble.classList.remove('hidden');
-                }
-                if (window.voiceReadEnabled && typeof window.speakCantoneseSmart === 'function') {
-                    window.speakCantoneseSmart(`${toy.name}！${toy.desc}`, true);
                 }
             };
             card.innerHTML = `<span class="text-4xl sm:text-5xl mb-1">${toy.icon}</span><span class="text-xs sm:text-sm font-black text-slate-800 whitespace-nowrap">${toy.name}</span><span class="text-[10px] sm:text-[11px] font-bold text-pink-600 bg-pink-100 px-2 py-0.5 rounded-full whitespace-nowrap">✨ 已收集</span>`;
@@ -2028,13 +2026,17 @@ function updateSetting(key, value) {
     syncSettingsUI();
     if (typeof window.saveGameProgress === 'function') window.saveGameProgress();
     if (key === 'voiceRate') {
-        if (window.voiceReadEnabled && typeof window.speakCantoneseSmart === 'function') {
-            window.speakCantoneseSmart('你好！呢個係新嘅讀題速度！', true);
-        }
         return;
     }
     if (!gameState.inLobby) startNewRound();
 }
+
+window.testCantoneseVoiceRate = function () {
+    playPopSound(540);
+    if (typeof window.speakCantoneseSmart === 'function') {
+        window.speakCantoneseSmart('你好！呢個係而家嘅廣東話人聲提示速度！', true);
+    }
+};
 
 function syncSettingsUI() {
     const s = gameState.settings;
@@ -2043,27 +2045,27 @@ function syncSettingsUI() {
 
     ['number', 'color', 'shape'].forEach(subj => {
         const el = document.getElementById(`set-subj-${subj}`);
-        if (el) el.className = `setting-pill py-3 px-2 rounded-2xl font-bold text-sm sm:text-base border-2 transition-all ${gameState.subject === subj ? activeClass : inactiveClass}`;
+        if (el) el.className = `setting-pill py-2 px-2 rounded-2xl font-bold text-sm border-2 transition-all ${gameState.subject === subj ? activeClass : inactiveClass}`;
     });
     ['1-5', '6-10', '1-10'].forEach(r => {
         const el = document.getElementById(`set-range-${r}`);
-        if (el) el.className = `setting-pill py-3 px-3 rounded-2xl font-bold text-sm sm:text-base border-2 transition-all ${s.range === r ? activeClass : inactiveClass}`;
+        if (el) el.className = `setting-pill py-2 px-2 rounded-2xl font-bold text-sm border-2 transition-all ${s.range === r ? activeClass : inactiveClass}`;
     });
     [1, 2, 3].forEach(c => {
         const el = document.getElementById(`set-choices-${c}`);
-        if (el) el.className = `setting-pill py-3 px-2 rounded-2xl font-bold text-sm sm:text-base border-2 transition-all ${s.choices === c ? activeClass : inactiveClass}`;
+        if (el) el.className = `setting-pill py-2 px-2 rounded-2xl font-bold text-sm border-2 transition-all ${s.choices === c ? activeClass : inactiveClass}`;
     });
 
     const vRate = Number(s.voiceRate) || 0.94;
     const slowBtn = document.getElementById('set-vrate-slow');
     const normBtn = document.getElementById('set-vrate-normal');
     const fastBtn = document.getElementById('set-vrate-fast');
-    if (slowBtn) slowBtn.className = `setting-pill py-2.5 px-2 rounded-2xl font-bold text-sm border-2 transition-all ${vRate <= 0.85 ? activeClass : inactiveClass}`;
-    if (normBtn) normBtn.className = `setting-pill py-2.5 px-2 rounded-2xl font-bold text-sm border-2 transition-all ${(vRate > 0.85 && vRate < 1.0) ? activeClass : inactiveClass}`;
-    if (fastBtn) fastBtn.className = `setting-pill py-2.5 px-2 rounded-2xl font-bold text-sm border-2 transition-all ${vRate >= 1.0 ? activeClass : inactiveClass}`;
+    if (slowBtn) slowBtn.className = `setting-pill py-2 px-2 rounded-2xl font-bold text-sm border-2 transition-all ${vRate <= 0.85 ? activeClass : inactiveClass}`;
+    if (normBtn) normBtn.className = `setting-pill py-2 px-2 rounded-2xl font-bold text-sm border-2 transition-all ${(vRate > 0.85 && vRate < 1.0) ? activeClass : inactiveClass}`;
+    if (fastBtn) fastBtn.className = `setting-pill py-2 px-2 rounded-2xl font-bold text-sm border-2 transition-all ${vRate >= 1.0 ? activeClass : inactiveClass}`;
 
-    document.getElementById('set-bg-rich').className = `setting-pill py-3 px-3 rounded-2xl font-bold text-sm border-2 transition-all flex items-center justify-center gap-2 ${!s.lowDistraction ? activeClass : inactiveClass}`;
-    document.getElementById('set-bg-calm').className = `setting-pill py-3 px-3 rounded-2xl font-bold text-sm border-2 transition-all flex items-center justify-center gap-2 ${s.lowDistraction ? activeClass : inactiveClass}`;
+    document.getElementById('set-bg-rich').className = `setting-pill py-2 px-3 rounded-2xl font-bold text-sm border-2 transition-all flex items-center justify-center gap-2 ${!s.lowDistraction ? activeClass : inactiveClass}`;
+    document.getElementById('set-bg-calm').className = `setting-pill py-2 px-3 rounded-2xl font-bold text-sm border-2 transition-all flex items-center justify-center gap-2 ${s.lowDistraction ? activeClass : inactiveClass}`;
 
     const autoBtn = document.getElementById('toggle-autoprompt');
     autoBtn.className = `w-14 h-8 rounded-full transition-colors p-1 flex items-center ${s.autoPrompt ? 'bg-emerald-500' : 'bg-slate-300'}`;
@@ -2072,7 +2074,23 @@ function syncSettingsUI() {
     const countBtn = document.getElementById('toggle-counting');
     countBtn.className = `w-14 h-8 rounded-full transition-colors p-1 flex items-center ${s.countObjects ? 'bg-emerald-500' : 'bg-slate-300'}`;
     countBtn.firstElementChild.className = `w-6 h-6 rounded-full bg-white shadow transform transition-transform ${s.countObjects ? 'translate-x-6' : 'translate-x-0'}`;
+
+    const parentBtn = document.getElementById('toggle-parent-lock');
+    if (parentBtn && parentBtn.firstElementChild) {
+        parentBtn.className = `w-14 h-8 rounded-full transition-colors p-1 flex items-center flex-shrink-0 ${s.parentLock ? 'bg-emerald-500' : 'bg-slate-300'}`;
+        parentBtn.firstElementChild.className = `w-6 h-6 rounded-full bg-white shadow transform transition-transform ${s.parentLock ? 'translate-x-6' : 'translate-x-0'}`;
+    }
+
+    const textBarBtn = document.getElementById('toggle-text-bar');
+    if (textBarBtn && textBarBtn.firstElementChild) {
+        textBarBtn.className = `w-14 h-8 rounded-full transition-colors p-1 flex items-center flex-shrink-0 ${s.showTextBar ? 'bg-emerald-500' : 'bg-slate-300'}`;
+        textBarBtn.firstElementChild.className = `w-6 h-6 rounded-full bg-white shadow transform transition-transform ${s.showTextBar ? 'translate-x-6' : 'translate-x-0'}`;
+    }
 }
+
+window.isFlagshipMode = function (mode = gameState.mode) {
+    return ['monsterfeed', 'colorsplash', 'shapebridge'].includes(mode);
+};
 
 /********************************************************************
  * 11. MAIN 60FPS 3D ANIMATION LOOP
@@ -2137,7 +2155,7 @@ function animate() {
 
     const tierBarEl = document.getElementById('maze-tier-bar');
     if (tierBarEl) {
-        const showTier = !gameState.inLobby && ['treasure', 'addition', 'shapebridge', 'colorsplash', 'categorysort'].includes(gameState.mode);
+        const showTier = !gameState.inLobby && ['monsterfeed', 'treasure', 'addition', 'shapebridge', 'colorsplash', 'categorysort'].includes(gameState.mode);
         const wantTierDisp = showTier ? 'flex' : 'none';
         if (tierBarEl.style.display !== wantTierDisp) tierBarEl.style.display = wantTierDisp;
     }
@@ -3223,10 +3241,15 @@ function updateColorSplashFrame(dt, elapsed) {
     }
 
     const isEnd = (colorSplashState.phase === 'crossing' || colorSplashState.phase === 'celebrate');
+    const csAspect = window.innerWidth / Math.max(1, window.innerHeight);
+    const csZoom = (!isEnd && csAspect < 0.75) ? 1.48 : 1.0;
+    const csLookZ = isEnd ? -4.2 : -1.2;
+    const csBaseY = isEnd ? 8.0 : 9.4;
+    const csBaseZ = isEnd ? 4.8 : 11.2;
     camera.position.x = THREE.MathUtils.lerp(camera.position.x, colorSplashState.heroX * 0.22, dt * 4);
-    camera.position.y = THREE.MathUtils.lerp(camera.position.y, isEnd ? 8.0 : 9.4, dt * 4);
-    camera.position.z = THREE.MathUtils.lerp(camera.position.z, isEnd ? 4.8 : 11.2, dt * 4);
-    camera.lookAt(colorSplashState.heroX * 0.16, 1.0, isEnd ? -4.2 : -1.2);
+    camera.position.y = THREE.MathUtils.lerp(camera.position.y, 1.0 + (csBaseY - 1.0) * csZoom, dt * 4);
+    camera.position.z = THREE.MathUtils.lerp(camera.position.z, csLookZ + (csBaseZ - csLookZ) * csZoom, dt * 4);
+    camera.lookAt(colorSplashState.heroX * 0.16, 1.0, csLookZ);
 }
 
 // 接駁原有主系統 Hooks（免修改原有函式內部）
@@ -3624,7 +3647,7 @@ function updateColorSplashFrame(dt, elapsed) {
     // ==================== 步驟 4：自動存檔 + 廣東話語音讀題 + 學習報告 ====================
     const SAVE_KEY = 'wonderland3d_save_v1';
     const STATS_KEY = 'wonderland3d_stats_v1';
-    window.voiceReadEnabled = true;
+    window.voiceReadEnabled = false;
 
     function createEmptyStats() {
         return {
@@ -3839,7 +3862,7 @@ function updateColorSplashFrame(dt, elapsed) {
                 if (typeof syncSfxToggleUI === 'function') syncSfxToggleUI();
             }
             if (data.settings) Object.assign(gameState.settings, data.settings);
-            if (typeof data.voiceReadEnabled === 'boolean') window.voiceReadEnabled = data.voiceReadEnabled;
+            window.voiceReadEnabled = false;
             if (gameState.settings.lowDistraction && typeof scene !== 'undefined' && scene) {
                 if (typeof environmentGroup !== 'undefined' && environmentGroup) environmentGroup.visible = false;
                 scene.background = new THREE.Color('#F1F5F9');
@@ -3860,44 +3883,20 @@ function updateColorSplashFrame(dt, elapsed) {
         if (typeof renderToyCabinetGrid === 'function') renderToyCabinetGrid();
     };
 
-    function speakCantonesePrompt(rawText) {
-        if (!window.voiceReadEnabled || gameState.inLobby || !('speechSynthesis' in window) || !rawText) return;
-        const clean = rawText
-            .replace(/\+/g, ' 加 ')
-            .replace(/[−-](?=\s*[\d?？])/g, ' 減 ')
-            .replace(/=/g, ' 等於 ')
-            .replace(/[?？]/g, ' 幾多 ')
-            .replace(/➔/g, ' 跟住 ')
-            .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}【】\[\]✓]/gu, '')
-            .trim();
-        if (!clean) return;
-
-        window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(clean);
-        utter.lang = 'zh-HK';
-        utter.rate = Number(gameState.settings.voiceRate) || 0.94;
-        utter.pitch = 1.1;
-        window.speechSynthesis.speak(utter);
-    }
-
     function mountVoiceAndResetButtons() {
         const hintBtn = document.getElementById('btn-visual-hint');
         if (hintBtn && !document.getElementById('btn-voice-toggle')) {
             const vBtn = document.createElement('button');
+            vBtn.type = 'button';
             vBtn.id = 'btn-voice-toggle';
-            const syncLabel = () => {
-                vBtn.className = `btn-toy-sm font-black px-2 py-1.5 sm:px-2.5 sm:py-1.5 rounded-2xl border-2 shadow text-xs sm:text-sm flex items-center gap-1 whitespace-nowrap ${window.voiceReadEnabled ? 'bg-amber-400 text-slate-950 border-amber-500' : 'bg-slate-200 text-slate-600 border-slate-300'}`;
-                vBtn.innerHTML = window.voiceReadEnabled ? '<span>🗣️</span><span class="hidden sm:inline">讀題：開</span>' : '<span>🔇</span><span class="hidden sm:inline">讀題：關</span>';
-            };
+            vBtn.className = 'btn-toy-sm font-black px-2 py-1.5 sm:px-2.5 sm:py-1.5 rounded-2xl border-2 shadow text-xs sm:text-sm flex items-center gap-1 whitespace-nowrap bg-amber-400 hover:bg-amber-300 text-slate-950 border-amber-500';
+            vBtn.innerHTML = '<span>🗣️</span><span class="hidden sm:inline">人聲提示</span>';
+            vBtn.title = '手動按一下讀出目前提示（程式唔會主動講嘢）';
             vBtn.onclick = () => {
-                playPopSound(540);
-                window.voiceReadEnabled = !window.voiceReadEnabled;
-                if (!window.voiceReadEnabled && 'speechSynthesis' in window) window.speechSynthesis.cancel();
-                syncLabel();
-                saveGameProgress();
-                if (window.voiceReadEnabled) speakCantonesePrompt(document.getElementById('prompt-text')?.textContent || '');
+                if (typeof window.speakCurrentPromptManual === 'function') {
+                    window.speakCurrentPromptManual();
+                }
             };
-            syncLabel();
             hintBtn.parentNode.insertBefore(vBtn, hintBtn);
         }
 
@@ -3926,14 +3925,6 @@ function updateColorSplashFrame(dt, elapsed) {
         };
     }
 
-    if (typeof setPromptUI === 'function') {
-        const _prevSetPrompt = setPromptUI;
-        setPromptUI = function (mainText, subText) {
-            _prevSetPrompt(mainText, subText);
-            speakCantonesePrompt(mainText);
-        };
-    }
-
     const initPatchUI = () => {
         loadGameProgress();
         mountVoiceAndResetButtons();
@@ -3953,7 +3944,6 @@ function updateColorSplashFrame(dt, elapsed) {
     // ==================== 1. iPad Safari 語音解鎖 + 廣東話精準讀音引擎 ====================
     let cachedCantoneseVoice = null;
     let iosSpeechUnlocked = false;
-    let pendingUtterText = '';
     let speechSeqToken = 0;
 
     function pickBestCantoneseVoice() {
@@ -4024,24 +4014,18 @@ function updateColorSplashFrame(dt, elapsed) {
         return txt;
     }
 
-    window.speakCantoneseSmart = function (rawText, forceReplay = false) {
-        if ((!window.voiceReadEnabled && !forceReplay) || !('speechSynthesis' in window)) return;
-        if (gameState.inLobby && !forceReplay) return;
+    window.speakCantoneseSmart = function (rawText, manualTrigger = false) {
+        if (!manualTrigger || !('speechSynthesis' in window)) return;
 
         const clean = formatCantoneseReadText(rawText);
         if (!clean) return;
-
-        if (!iosSpeechUnlocked) {
-            pendingUtterText = clean;
-        }
 
         const myToken = ++speechSeqToken;
         window.speechSynthesis.cancel();
 
         // iPad Safari 修正：cancel() 後延遲 40ms 先 speak()，防止 iOS 食字靜音
         setTimeout(() => {
-            if (myToken !== speechSeqToken) return;
-            if (!window.voiceReadEnabled && !forceReplay) return;
+            if (myToken !== speechSeqToken || !manualTrigger) return;
 
             const utter = new SpeechSynthesisUtterance(clean);
             if (!cachedCantoneseVoice) cachedCantoneseVoice = pickBestCantoneseVoice();
@@ -4053,7 +4037,15 @@ function updateColorSplashFrame(dt, elapsed) {
         }, 40);
     };
 
-    // 首次觸控螢幕即時解鎖 iPad WebAudio 與 SpeechSynthesis
+    window.speakCurrentPromptManual = function () {
+        if (typeof playPopSound === 'function') playPopSound(540);
+        const txt = gameState.inLobby
+            ? '請選擇今日想挑戰嘅學習主題或者遊戲模式'
+            : (document.getElementById('prompt-text')?.textContent || '');
+        window.speakCantoneseSmart(txt, true);
+    };
+
+    // 首次觸控螢幕即時解鎖 iPad WebAudio 與 SpeechSynthesis（只作靜音解鎖，唔會主動讀題）
     function unlockIOSAudioAndSpeech() {
         if (typeof ensureAudioCtx === 'function') ensureAudioCtx();
         if (!iosSpeechUnlocked && 'speechSynthesis' in window) {
@@ -4061,60 +4053,42 @@ function updateColorSplashFrame(dt, elapsed) {
             const silentUtter = new SpeechSynthesisUtterance('');
             silentUtter.volume = 0;
             window.speechSynthesis.speak(silentUtter);
-            if (pendingUtterText && !gameState.inLobby && window.voiceReadEnabled) {
-                const toRead = pendingUtterText;
-                pendingUtterText = '';
-                setTimeout(() => window.speakCantoneseSmart(toRead), 80);
-            }
         }
     }
     ['touchstart', 'pointerdown', 'click'].forEach(evt => {
         window.addEventListener(evt, unlockIOSAudioAndSpeech, { capture: true, passive: true });
     });
 
-    // 接管 setPromptUI 與「讀題」按鈕，並支援輕觸左下角目標章重聽題目
+    // 接管 setPromptUI（純更新畫面文字，永不主動讀題）與手動人聲提示按鈕
     setPromptUI = function (mainText, subText) {
         const mainEl = document.getElementById('prompt-text');
         if (mainEl) mainEl.textContent = mainText;
         const subEl = document.getElementById('sub-prompt-text');
         if (subEl) subEl.textContent = subText || '';
-        window.speakCantoneseSmart(mainText);
     };
 
     function upgradeVoiceButtons() {
         const vBtn = document.getElementById('btn-voice-toggle');
         if (vBtn) {
+            vBtn.type = 'button';
+            vBtn.className = 'btn-toy-sm font-black px-2 py-1.5 sm:px-2.5 sm:py-1.5 rounded-2xl border-2 shadow text-xs sm:text-sm flex items-center gap-1 whitespace-nowrap bg-amber-400 hover:bg-amber-300 text-slate-950 border-amber-500';
+            vBtn.innerHTML = '<span>🗣️</span><span class="hidden sm:inline">人聲提示</span>';
+            vBtn.title = '手動按一下讀出目前提示（程式唔會主動講嘢）';
             vBtn.onclick = () => {
-                playPopSound(540);
-                window.voiceReadEnabled = !window.voiceReadEnabled;
-                if (!window.voiceReadEnabled && 'speechSynthesis' in window) {
-                    speechSeqToken++;
-                    window.speechSynthesis.cancel();
-                }
-                vBtn.className = `btn-toy-sm font-black px-2 py-1.5 sm:px-2.5 sm:py-1.5 rounded-2xl border-2 shadow text-xs sm:text-sm flex items-center gap-1 whitespace-nowrap ${window.voiceReadEnabled ? 'bg-amber-400 text-slate-950 border-amber-500' : 'bg-slate-200 text-slate-600 border-slate-300'}`;
-                vBtn.innerHTML = window.voiceReadEnabled ? '<span>🗣️</span><span class="hidden sm:inline">讀題：開</span>' : '<span>🔇</span><span class="hidden sm:inline">讀題：關</span>';
-                if (typeof window.saveGameProgress === 'function') window.saveGameProgress();
-                if (window.voiceReadEnabled) {
-                    window.speakCantoneseSmart(document.getElementById('prompt-text')?.textContent || '', true);
-                }
+                window.speakCurrentPromptManual();
             };
         }
 
-        // 輕觸左下角目標數字章：讀題開啟時重讀題目，關閉時改為視覺提示
+        // 手動輕觸左下角目標數字章：讀出目前提示
         const targetCard = document.getElementById('target-number-card');
         if (targetCard && !targetCard.dataset.replayBound) {
             targetCard.dataset.replayBound = 'true';
             targetCard.style.pointerEvents = 'auto';
             targetCard.style.cursor = 'pointer';
-            targetCard.title = '撳我重聽廣東話讀題（關讀題時顯示提示）';
+            targetCard.title = '手動撳我聽廣東話人聲提示';
             targetCard.addEventListener('click', (e) => {
                 e.stopPropagation();
-                playPopSound(600);
-                if (window.voiceReadEnabled) {
-                    window.speakCantoneseSmart(document.getElementById('prompt-text')?.textContent || '', true);
-                } else {
-                    triggerVisualHint(true);
-                }
+                window.speakCurrentPromptManual();
             });
         }
     }
@@ -4206,6 +4180,8 @@ function updateColorSplashFrame(dt, elapsed) {
             typeof shapeBridgeGroup !== 'undefined' ? shapeBridgeGroup : null,
             typeof colorSplashGroup !== 'undefined' ? colorSplashGroup : null,
             typeof window.categorySortGroup !== 'undefined' ? window.categorySortGroup : null,
+            typeof window.monsterFeedGroup !== 'undefined' ? window.monsterFeedGroup : null,
+            typeof window.flagshipFxGroup !== 'undefined' ? window.flagshipFxGroup : null,
             typeof environmentGroup !== 'undefined' ? environmentGroup : null
         ];
 
@@ -4306,7 +4282,7 @@ function updateColorSplashFrame(dt, elapsed) {
         gameState.settings.lockedTargets = { number: [], color: [], shape: [] };
     }
     if (typeof gameState.settings.showStepFlow !== 'boolean') {
-        gameState.settings.showStepFlow = true;
+        gameState.settings.showStepFlow = false;
     }
 
     let activeSettingsLockTab = 'number';
@@ -5596,11 +5572,18 @@ function updateColorSplashFrame(dt, elapsed) {
         const hasCornerDpad = ['treasure', 'addition', 'shapebridge', 'colorsplash'].includes(gameState.mode);
         const isMobileDpadStack = hasCornerDpad && vw < 640;
 
+        const isFlagshipMinimal = (
+            typeof window.isFlagshipMode === 'function' &&
+            window.isFlagshipMode(gameState.mode) &&
+            !gameState.inLobby &&
+            !gameState.settings.showTextBar
+        );
+
         if (promptCard) {
             const widthCls = (hasCornerDpad && !isMobileDpadStack)
                 ? 'max-w-[calc(100vw-215px)] sm:max-w-[520px]'
                 : 'max-w-[calc(100vw-20px)] sm:max-w-[540px]';
-            promptCard.className = `fixed left-2.5 sm:left-4 bottom-2.5 sm:bottom-4 z-20 pointer-events-none bg-white/92 backdrop-blur-md px-3 py-2 rounded-2xl border-2 border-sky-300 shadow-lg flex items-center gap-2.5 ${widthCls} transition-colors`;
+            promptCard.className = `fixed left-2.5 sm:left-4 bottom-2.5 sm:bottom-4 z-20 pointer-events-none bg-white/92 backdrop-blur-md px-3 py-2 rounded-2xl border-2 border-sky-300 shadow-lg flex items-center gap-2.5 ${widthCls} transition-colors${isFlagshipMinimal ? ' hidden' : ''}`;
             promptCard.style.bottom = '';
             promptCard.style.maxWidth = '';
 
@@ -5644,6 +5627,9 @@ function updateColorSplashFrame(dt, elapsed) {
                     }
                 }
             }
+        }
+        if (typeof window.syncFlagshipHUDVisibility === 'function') {
+            window.syncFlagshipHUDVisibility();
         }
     }
     window.upgradeBottomLeftPromptAndBanner = upgradeBottomLeftPromptAndBanner;
@@ -5760,8 +5746,10 @@ function updateColorSplashFrame(dt, elapsed) {
         if (gameState.mode === 'shapebridge' && typeof shapeBridgeGroup !== 'undefined' && shapeBridgeGroup.visible && camera) {
             const isEnd = (shapeBridgeState.phase === 'crossing' || shapeBridgeState.phase === 'celebrate');
             if (!isEnd) {
-                camera.position.y = 12.0;
-                camera.position.z = 13.4;
+                const sbAspect = window.innerWidth / Math.max(1, window.innerHeight);
+                const sbZoom = sbAspect < 0.75 ? 1.42 : 1.0;
+                camera.position.y = 1.75 + (12.0 - 1.75) * sbZoom;
+                camera.position.z = -1.8 + (13.4 + 1.8) * sbZoom;
                 camera.lookAt(shapeBridgeState.heroX * 0.16, 1.75, -1.8);
                 camera.updateMatrixWorld();
             }
