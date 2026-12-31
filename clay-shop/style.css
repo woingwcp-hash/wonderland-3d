@@ -1,0 +1,298 @@
+/* Handmade Polymer Claymation 2D Physics Shop — Tactile Toy Styling */
+:root {
+    --clay-cream: #FFF8F0;
+    --clay-mint: #6EE7B7;
+    --clay-mint-dark: #10B981;
+    --clay-peach: #FDBA74;
+    --clay-berry: #FB7185;
+    --clay-berry-dark: #E11D48;
+    --clay-sky: #7DD3FC;
+    --clay-sun: #FDE047;
+    --clay-sun-dark: #D97706;
+    --clay-ink: #4A3728;
+    --clay-shadow: rgba(74, 55, 40, 0.22);
+}
+
+* {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+    margin: 0;
+    padding: 0;
+    width: 100vw;
+    height: 100dvh;
+    overflow: hidden;
+    background: var(--clay-cream);
+    font-family: "Fredoka", "Noto Sans TC", "PingFang TC", "Heiti TC", "Microsoft JhengHei", sans-serif;
+    color: var(--clay-ink);
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+#game-canvas {
+    display: block;
+    width: 100vw;
+    height: 100dvh;
+    touch-action: none;
+    cursor: grab;
+}
+
+#game-canvas:active {
+    cursor: grabbing;
+}
+
+/* Fixed Single-Row Clay HUD Header */
+.clay-header {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 60px;
+    padding: 6px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    z-index: 30;
+    pointer-events: none;
+}
+
+.clay-header > * {
+    pointer-events: auto;
+}
+
+.clay-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.clay-pill {
+    appearance: none;
+    border: 3px solid #FFFDF9;
+    background: #FFF7ED;
+    color: var(--clay-ink);
+    font-family: inherit;
+    font-weight: 800;
+    font-size: 14px;
+    line-height: 1;
+    height: 44px;
+    padding: 0 14px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    white-space: nowrap;
+    cursor: pointer;
+    box-shadow:
+        0 4px 0 rgba(120, 86, 56, 0.28),
+        0 8px 16px rgba(74, 55, 40, 0.14),
+        inset 0 2px 3px rgba(255, 255, 255, 0.9);
+    transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.12s ease, background 0.15s ease;
+    text-decoration: none;
+}
+
+.clay-pill:hover {
+    transform: translateY(-1px) scale(1.03);
+}
+
+.clay-pill:active {
+    transform: translateY(3px) scale(0.96);
+    box-shadow:
+        0 1px 0 rgba(120, 86, 56, 0.28),
+        0 3px 6px rgba(74, 55, 40, 0.14),
+        inset 0 2px 4px rgba(0, 0, 0, 0.08);
+}
+
+.clay-mode-btn.active {
+    background: linear-gradient(180deg, #FFE082 0%, #FFB74D 100%);
+    color: #5C2E00;
+    box-shadow:
+        0 4px 0 #C87D16,
+        0 8px 16px rgba(200, 125, 22, 0.26),
+        inset 0 2px 4px rgba(255, 255, 255, 0.75);
+}
+
+.clay-voice-btn {
+    background: linear-gradient(180deg, #FFE57F 0%, #FFC107 100%);
+    color: #5C3A00;
+    box-shadow:
+        0 4px 0 #C78C00,
+        0 8px 16px rgba(199, 140, 0, 0.22),
+        inset 0 2px 4px rgba(255, 255, 255, 0.7);
+}
+
+.clay-sfx-btn {
+    background: linear-gradient(180deg, #C4B5FD 0%, #8B5CF6 100%);
+    color: #FFFFFF;
+    padding: 0 12px;
+    box-shadow:
+        0 4px 0 #6D28D9,
+        0 8px 16px rgba(109, 40, 217, 0.2),
+        inset 0 2px 4px rgba(255, 255, 255, 0.45);
+}
+
+.clay-sfx-btn.muted {
+    background: linear-gradient(180deg, #E2E8F0 0%, #CBD5E1 100%);
+    color: #475569;
+    box-shadow:
+        0 4px 0 #94A3B8,
+        inset 0 2px 3px rgba(255, 255, 255, 0.7);
+}
+
+.clay-back-btn {
+    background: linear-gradient(180deg, #E0F2FE 0%, #BAE6FD 100%);
+    color: #0C4A6E;
+    padding: 0 12px;
+    font-size: 13px;
+    box-shadow:
+        0 4px 0 #38BDF8,
+        0 6px 12px rgba(56, 189, 248, 0.18),
+        inset 0 2px 3px rgba(255, 255, 255, 0.8);
+}
+
+/* Star Jar */
+.star-jar {
+    background: #FFFDF7;
+    border: 3px solid #FDE68A;
+    border-radius: 999px;
+    height: 44px;
+    padding: 0 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    box-shadow:
+        0 4px 0 rgba(217, 119, 6, 0.25),
+        0 8px 16px rgba(74, 55, 40, 0.12),
+        inset 0 2px 3px rgba(255, 255, 255, 0.9);
+}
+
+.star-slots {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    font-size: 17px;
+    line-height: 1;
+}
+
+.star-slot {
+    filter: grayscale(1) opacity(0.32);
+    transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.25s ease;
+}
+
+.star-slot.filled {
+    filter: none;
+    transform: scale(1.12);
+}
+
+.star-count {
+    font-size: 14px;
+    font-weight: 900;
+    color: #B45309;
+    min-width: 18px;
+    text-align: center;
+}
+
+/* Subtle bottom micro-toast (hidden by default) */
+.clay-toast {
+    position: fixed;
+    left: 50%;
+    bottom: 14px;
+    transform: translateX(-50%);
+    padding: 8px 18px;
+    border-radius: 999px;
+    border: 3px solid #FFFDF9;
+    background: rgba(255, 250, 240, 0.94);
+    color: var(--clay-ink);
+    font-weight: 800;
+    font-size: 15px;
+    white-space: nowrap;
+    box-shadow: 0 5px 0 rgba(120, 86, 56, 0.2), 0 10px 20px rgba(74, 55, 40, 0.16);
+    pointer-events: none;
+    z-index: 25;
+    transition: opacity 0.22s ease, transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.clay-toast.hidden {
+    opacity: 0;
+    transform: translateX(-50%) translateY(12px) scale(0.92);
+}
+
+.desktop-label {
+    display: inline;
+}
+
+/* Responsive compact mobile header (390px single row, zero clipping) */
+@media (max-width: 720px) {
+    .clay-header {
+        height: 52px;
+        padding: 4px 6px;
+        gap: 3px;
+    }
+
+    .clay-group {
+        gap: 3px;
+    }
+
+    .clay-pill {
+        height: 36px;
+        padding: 0 7px;
+        font-size: 11px;
+        border-width: 2px;
+        gap: 2px;
+        box-shadow:
+            0 3px 0 rgba(120, 86, 56, 0.26),
+            inset 0 2px 2px rgba(255, 255, 255, 0.85);
+    }
+
+    .clay-mode-btn.active {
+        box-shadow: 0 3px 0 #C87D16, inset 0 2px 3px rgba(255, 255, 255, 0.7);
+    }
+
+    .clay-voice-btn {
+        width: 34px;
+        padding: 0;
+        font-size: 15px;
+    }
+
+    .clay-sfx-btn {
+        width: 34px;
+        padding: 0;
+        font-size: 14px;
+    }
+
+    .clay-back-btn {
+        padding: 0 8px;
+        font-size: 11px;
+    }
+
+    .star-jar {
+        height: 36px;
+        padding: 0 7px;
+        border-width: 2px;
+        gap: 2px;
+        box-shadow: 0 3px 0 rgba(217, 119, 6, 0.24);
+    }
+
+    .star-slots {
+        display: none;
+    }
+
+    .star-jar::before {
+        content: "⭐";
+        font-size: 14px;
+    }
+
+    .star-count {
+        font-size: 12px;
+        min-width: 14px;
+    }
+
+    .desktop-label {
+        display: none;
+    }
+}

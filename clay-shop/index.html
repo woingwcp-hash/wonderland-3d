@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>🍦 黏土魔法雪糕店 — 2D 物理互動版</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Noto+Sans+TC:wght@700;900&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+    <header class="clay-header">
+        <div class="clay-group" role="tablist" aria-label="遊戲模式">
+            <button id="mode-count" type="button" class="clay-pill clay-mode-btn active" onclick="window.clayShop && window.clayShop.setMode('count')">
+                <span>🍨</span><span>數球</span>
+            </button>
+            <button id="mode-mix" type="button" class="clay-pill clay-mode-btn" onclick="window.clayShop && window.clayShop.setMode('mix')">
+                <span>🎨</span><span>混色</span>
+            </button>
+            <button id="mode-shape" type="button" class="clay-pill clay-mode-btn" onclick="window.clayShop && window.clayShop.setMode('shape')">
+                <span>⭐</span><span>形狀</span>
+            </button>
+        </div>
+
+        <div class="clay-group">
+            <div id="star-jar" class="star-jar" aria-label="星星數量">
+                <span class="star-slots" aria-hidden="true">
+                    <span class="star-slot">⭐</span>
+                    <span class="star-slot">⭐</span>
+                    <span class="star-slot">⭐</span>
+                    <span class="star-slot">⭐</span>
+                    <span class="star-slot">⭐</span>
+                </span>
+                <span id="star-count" class="star-count">0</span>
+            </div>
+            <button id="btn-manual-voice" type="button" class="clay-pill clay-voice-btn" title="手動播放廣東話訂單提示" aria-label="人聲提示" onclick="window.clayShop && window.clayShop.speakCurrentOrderManual()">
+                <span>🗣️</span><span class="desktop-label">人聲提示</span>
+            </button>
+            <button id="btn-sfx" type="button" class="clay-pill clay-sfx-btn" title="開關音效" aria-label="音效開關" onclick="window.clayShop && window.clayShop.toggleSfxUI()">
+                <span id="sfx-icon">🔊</span>
+            </button>
+            <a id="btn-back-3d" class="clay-pill clay-back-btn" href="../index.html" title="返回舊版 3D 樂園">
+                <span><span class="desktop-label">舊版</span>3D</span>
+            </a>
+        </div>
+    </header>
+
+    <canvas id="game-canvas" aria-label="黏土魔法雪糕店互動畫面"></canvas>
+    <div id="clay-toast" class="clay-toast hidden" role="status" aria-live="polite"></div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.20.0/matter.min.js"></script>
+    <script src="audio.js"></script>
+    <script src="game.js"></script>
+</body>
+</html>
